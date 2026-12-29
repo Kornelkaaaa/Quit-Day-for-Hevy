@@ -1,0 +1,82 @@
+const $ = id => document.getElementById(id);
+const PROBLEMS = {
+  not_ready: 'Hevy sign-in isn’t switched on here yet. The sample below shows what you’ll get.',
+  expired: 'That sign-in took too long. Tap Connect with Hevy to try again.',
+  declined: 'You chose not to connect. Nothing was read.', hevy: 'Hevy didn’t finish the sign-in. Try again in a minute.',
+};
+const problem = t => { $('problem').textContent = t; $('problem').hidden = false; };
+const days = n => `${n} day${n === 1 ? '' : 's'}`;
+
+function words(r) {
+  if (r.status === 'found') return [`Your quit day is ${r.quitDay}.`, `After day ${r.quitDay}, you tend to disappear. ${r.reached} of your breaks went past it, and ${r.longBreaks} of those lasted 10 days or more.`];
+  if (r.status === 'steady') return ['You don’t disappear.', `Only ${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more. There’s no quit day to find.`];
+  if (r.status === 'unclear') return ['You have no clear quit day.', `${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more, but no day stands out as the turning point.`];
+  return ['It’s too early to tell.', `We need about 20 breaks between workouts, and you have ${r.breaks}. Keep logging and come back.`];
+}
+// Draws a 1080 x 1920 picture for Stories, in the browser. It shows the day and the bars, never dates or workouts.
+async function picture(r) {
+  await Promise.all(['850 200px Archivo', '500 40px Archivo'].map(f => document.fonts.load(f)));
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920;
+  const g = c.getContext('2d'), ink = '#1B2340', found = r.status === 'found', left = 90, width = 900;
+  g.fillStyle = '#EDF1F5'; g.fillRect(0, 0, 1080, 1920); g.fillStyle = ink;
+  const text = (t, x, y, size, weight, stretch = 'normal') => { g.fontStretch = stretch;
+    do g.font = `${weight} ${size}px Archivo`; while (g.measureText(t).width > width && (size -= 4) > 20);
+    g.fillText(t, x, y);
+  };
+  if (found) { text('My quit day is', left, 330, 120, 850, 'semi-expanded'); text(String(r.quitDay), left - 14, 750, 520, 850, 'semi-expanded'); }
+  else { text('I don’t', left, 440, 200, 850, 'semi-expanded'); text('quit.', left, 660, 200, 850, 'semi-expanded'); }
+  const base = 1290, slot = width / r.bars.length, top = Math.max(1, ...r.bars.map(b => b.count));
+  g.textAlign = 'center';
+  r.bars.forEach((b, i) => {
+    const h = b.count / top * 420, x = left + slot * i + slot / 2;
+    g.fillStyle = found && b.day > r.quitDay ? '#E09A00' : '#2F4BDB';
+    if (h) { g.beginPath(); g.roundRect(x - 29, base - h, 58, h, [8, 8, 0, 0]); g.fill(); }
+    g.fillStyle = ink; text(b.day === r.bars.length ? `${b.day}+` : b.day, x, base + 52, 36, 500);
+  });
+  g.fillRect(left, base, width, 3); g.textAlign = 'left';
+  text('Days between my workouts', left, base + 115, 40, 500);
+  text('What’s yours?', left, 1590, 92, 850, 'semi-expanded');
+  text(location.host, left, 1660, 42, 600);
+  return new Promise(done => c.toBlob(done, 'image/png'));
+}
+async function share(r) {
+  const found = r.status === 'found';
+  const text = found ? `My gym quit day is ${r.quitDay}. What’s yours?` : 'I don’t have a gym quit day. What’s yours?';
+  $('shared').textContent = '';
+  try {
+    const file = new File([await picture(r)], 'my-quit-day.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) return await navigator.share({ files: [file], text: `${text} ${location.origin}` });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000); $('shared').textContent = 'Picture saved to your device';
+  } catch (e) { if (e.name !== 'AbortError') $('shared').textContent = 'The picture couldn’t be made in this browser.'; }
+}
+function show(r) {
+  const [headline, proof] = words(r), found = r.status === 'found';
+  $('tag').textContent = r.sample ? 'Sample result from an invented athlete' : ''; $('tag').hidden = !r.sample;
+  $('headline').textContent = headline; $('proof').textContent = proof;
+  const top = Math.max(1, ...r.bars.map(b => b.count));
+  $('bars').replaceChildren(...r.bars.map(({ day, count }) => {
+    const li = document.createElement('li'), bar = document.createElement('i'), label = document.createElement('b'), last = day === r.bars.length;
+    if (found && day > r.quitDay) li.className = day === r.quitDay + 1 ? 'gone edge' : 'gone';
+    bar.style.setProperty('--h', `${count / top * 10}rem`); label.textContent = last ? `${day}+` : day;
+    li.setAttribute('aria-label', `${last ? `${day} or more days` : days(day)}: ${count} breaks`);
+    li.append(count || '', bar, label); return li;
+  }));
+  $('key').textContent = found ? `Blue: you came back by day ${r.quitDay}. Yellow: you went past it.` : '';
+  const d = r.daysSinceLast;
+  $('today').textContent = d == null ? '' : !found ? `Your last logged workout was ${d ? `${days(d)} ago` : 'today'}.`
+    : d < r.quitDay ? `Today is day ${d}. You’re in your normal rhythm.` : d === r.quitDay ? `Today is day ${d}. This is your quit day, so today matters.` : `Today is day ${d}. You’re past your quit day, so today is a good day to go.`;
+  $('share').onclick = () => share(r);
+  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); $('result').hidden = false;
+}
+$('delete').onclick = async () => {
+  const r = await fetch('/api/delete', { method: 'POST' }).catch(() => null);
+  if (r?.ok) location.href = '/'; else problem('Your data wasn’t deleted. Try again.');
+};
+const p = new URLSearchParams(location.search).get('problem');
+if (PROBLEMS[p]) { problem(PROBLEMS[p]); history.replaceState(null, '', '/'); }
+try {
+  const res = await fetch('/api/result'), r = await res.json();
+  if (!res.ok) throw new Error(r.error);
+  if (r.connected) { $('intro').hidden = true; $('delete').hidden = false; show(r); } else show(await (await fetch('/api/demo')).json());
+} catch (e) { problem(e.message || 'We couldn’t load your result. Refresh the page.'); }

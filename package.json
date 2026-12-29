@@ -1,0 +1,3 @@
+{ "name": "quit-day", "version": "0.1.0", "private": true, "type": "module", "license": "MIT", "engines": { "node": ">=22" },
+  "description": "Find out which day you quit the gym.",
+  "scripts": { "start": "node src/server.js", "test": "node --test test/*.test.js" }, "dependencies": { "pg": "^8.23.1" } }
