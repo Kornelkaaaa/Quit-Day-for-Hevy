@@ -14,9 +14,17 @@ async function google(path, fields, options = {}) {
   if (!res.ok) { console.error('Google Places answered', res.status); throw new HevyError('We couldn’t reach Google Maps. Try again in a minute.'); }
   return res.json();
 }
+// Towns, streets and regions are not gyms, even when their name matches the search.
+const AREAS = /^(locality|sublocality|political|route|street_address|premise|postal_code|neighborhood|country|colloquial_area|administrative_area)/;
+const isVenue = p => p.types?.length > 0 && !p.types.some(t => AREAS.test(t));
+async function find(textQuery) {
+  const data = await google('/v1/places:searchText', 'places.id,places.displayName,places.formattedAddress,places.types', { method: 'POST', body: JSON.stringify({ textQuery, pageSize: 8 }) });
+  return (data.places || []).filter(isVenue).slice(0, 5).map(p => ({ id: p.id, name: p.displayName?.text || 'Unnamed place', address: p.formattedAddress || '' }));
+}
+// Someone who types only a town gets the gyms in that town.
 export async function searchGyms(query) {
-  const data = await google('/v1/places:searchText', 'places.id,places.displayName,places.formattedAddress', { method: 'POST', body: JSON.stringify({ textQuery: query, pageSize: 5 }) });
-  return (data.places || []).map(p => ({ id: p.id, name: p.displayName?.text || 'Unnamed place', address: p.formattedAddress || '' }));
+  const places = await find(query);
+  return places.length ? places : find(`gyms in ${query}`);
 }
 export const validPlaceId = id => typeof id === 'string' && /^[\w-]{10,300}$/.test(id);
 export const gymDetails = id => google(`/v1/places/${id}`, 'id,displayName,formattedAddress,businessStatus,timeZone,currentOpeningHours,websiteUri,googleMapsUri');
