@@ -25,6 +25,9 @@
     <p id="why" class="lead"></p>
     <button id="near" class="plain" type="button" hidden></button><p id="nearby" class="small" role="status"></p>
     <div id="nonear" class="notice" role="status" hidden><p>We couldn’t find a saved gym near you. Type your city in the search bar to see gyms there.</p><button id="tosearch" class="button" type="button">Search my city</button></div>
+    <form id="plan" hidden><label for="time">Put it in my calendar</label>
+      <div class="row tight"><input id="time" type="time" required><button class="button" name="to" value="ics">Apple or Outlook</button><button class="button" name="to" value="google">Google</button></div>
+      <p id="planned" class="small" role="status"></p></form>
     <ul id="gyms"></ul>
     <p id="source" class="small">Opening hours from <span translate="no">Google Maps</span>. They can be wrong, especially around holidays.</p>
   </div>
@@ -37,6 +40,9 @@
     <h3>Want a warning next time?</h3>
     <p id="remindtext" class="lead"></p>
     <button id="remindbutton" class="button" type="button"></button><p id="remindnote" class="small" role="status"></p>
+    <form id="mailform" hidden><label for="address">Or by email</label>
+      <div class="row tight"><input id="address" type="email" autocomplete="email" placeholder="name@example.com" maxlength="200" required><button class="button">Email me</button></div></form>
+    <p id="mailnote" class="small" role="status"></p><button id="mailoff" class="plain" type="button" hidden>Stop the emails and delete my address</button>
   </div>
   <div class="row"><button id="share" class="button">Share my quit day</button><span id="shared" role="status"></span></div>
   <p class="small">We count time between saved workouts. We can't see holidays, illness or sessions you didn't log.</p>

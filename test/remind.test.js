@@ -22,21 +22,26 @@ const person = workouts => { globalThis.fetch = async url => ({ ok: true, status
 
 test('sends once, and a second round sends nothing', async () => {
   const store = createStore(); await loadKeys(store); await store.put('me', person(history)); const out = [];
-  const deliver = async (_, m) => { out.push(m.title); return 'sent'; };
-  assert.equal(await remindEveryone(store, noon, deliver), 1); assert.equal(await remindEveryone(store, noon, deliver), 0); assert.deepEqual(out, ['Day 3. Your quit day is 4.']);
+  const deliver = async (_, __, m) => { out.push(m.title); return 'sent'; };
+  assert.equal(await remindEveryone(store, deliver, noon), 1); assert.equal(await remindEveryone(store, deliver, noon), 0); assert.deepEqual(out, ['Day 3. Your quit day is 4.']);
 });
 test('stays quiet if they trained since we last looked', async () => {
   const store = createStore(); await store.put('me', person([{ id: 'new', start_time: ago(0.5) }, ...history]));
-  assert.equal(await remindEveryone(store, noon, async () => 'sent'), 0);
+  assert.equal(await remindEveryone(store, async () => 'sent', noon), 0);
 });
 test('forgets a device that turned notifications off, and retries a failed one', async () => {
   const store = createStore(); await store.put('me', person(history));
-  await remindEveryone(store, noon, async () => 'failed'); assert.equal((await store.get('me')).push.remindedFor, null);
-  await remindEveryone(store, noon, async () => 'gone'); assert.equal((await store.get('me')).push, null);
+  await remindEveryone(store, async () => 'failed', noon); assert.equal((await store.get('me')).push.remindedFor, null);
+  await remindEveryone(store, async () => 'gone', noon); assert.equal((await store.get('me')).push, null);
 });
 test('the library accepts our keys and encrypts the message', async () => {
   const store = createStore(); await loadKeys(store); const first = publicKey(); await loadKeys(store); assert.equal(publicKey(), first);
   const e = createECDH('prime256v1'); e.generateKeys(); const saved = await store.get('app:notification-keys'); assert.ok(!JSON.stringify(saved).includes('"privateKey":""'));
   const k = webpush.generateVAPIDKeys(), r = await webpush.generateRequestDetails({ endpoint: 'https://fcm.googleapis.com/x', keys: { p256dh: e.getPublicKey('base64url'), auth: randomBytes(16).toString('base64url') } }, 'secret words', { vapidDetails: { subject: 'mailto:a@b.co', ...k } });
   assert.ok(r.body.length > 0 && !r.body.includes('secret words'));
+});
+test('email needs confirming first, and is sent beside a notification', async () => {
+  const store = createStore(), doc = person(history); doc.email = { ...p(3), confirmed: false, key: 'k', sealed: 'x' }; await store.put('me', doc); const out = [];
+  await remindEveryone(store, async c => { out.push(c); return 'sent'; }, noon); assert.deepEqual(out, ['push']);
+  await store.update('me', async d => { d.email.confirmed = true; }); await remindEveryone(store, async c => { out.push(c); return 'sent'; }, noon); assert.deepEqual(out, ['push', 'email']);
 });

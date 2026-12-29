@@ -41,25 +41,32 @@ export const wording = (quitDay, last, now = Date.now()) => {
   return { title: day < 1 ? 'Your quit day is tomorrow' : `Day ${day}. Your quit day is ${quitDay}.`, body: 'Go today or tomorrow, even for 20 minutes. Tap to see when your gym is open.' };
 };
 
-export async function remindEveryone(store, now = Date.now(), deliver = push) {
+const CHANNELS = ['push', 'email'];
+const active = (doc, c) => Boolean(doc?.[c] && (c !== 'email' || doc.email.confirmed));
+
+// deliver(channel, record, message, personId) answers 'sent', 'gone' or 'failed'.
+export async function remindEveryone(store, deliver, now = Date.now()) {
   let sent = 0;
   for (const id of await store.ids()) {
     if (id === KEYS) continue;
     try {
       const doc = await store.get(id);
       // A newer workout only moves the message later, so most checks need no call to Hevy.
-      if (!doc?.push || !due({ ...doc.push }, now)) continue;
-      const r = rhythm(((await recentWorkouts(store, id)).map(w => w.start_time)), { now });
-      const claimed = await store.update(id, async d => {
-        if (!d.push) return null;
-        Object.assign(d.push, { quitDay: r.quitDay ?? null, last: r.last });
-        if (!due(d.push, now)) return null;
-        d.push.remindedFor = r.last; return { ...d.push }; // claimed before sending, so it can't go out twice
-      });
-      if (!claimed) continue;
-      const result = await deliver(claimed.subscription, wording(claimed.quitDay, claimed.last, now));
-      if (result === 'sent') sent++;
-      else await store.update(id, async d => { if (result === 'gone') d.push = null; else if (d.push) d.push.remindedFor = null; });
+      const waiting = CHANNELS.filter(c => active(doc, c) && due(doc[c], now));
+      if (!waiting.length) continue;
+      const r = rhythm((await recentWorkouts(store, id)).map(w => w.start_time), { now });
+      for (const c of waiting) {
+        const claimed = await store.update(id, async d => {
+          if (!active(d, c)) return null;
+          Object.assign(d[c], { quitDay: r.quitDay ?? null, last: r.last });
+          if (!due(d[c], now)) return null;
+          d[c].remindedFor = r.last; return { ...d[c] }; // claimed before sending, so it can't go out twice
+        });
+        if (!claimed) continue;
+        const result = await deliver(c, claimed, wording(claimed.quitDay, claimed.last, now), id);
+        if (result === 'sent') sent++;
+        else await store.update(id, async d => { if (result === 'gone') d[c] = null; else if (d[c]) d[c].remindedFor = null; });
+      }
     } catch (e) { console.warn('reminder skipped:', e.code || e.message); }
   }
   return sent;

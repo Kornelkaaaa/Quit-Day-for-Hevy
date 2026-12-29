@@ -85,6 +85,31 @@ async function send(path, data) {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), r = await res.json();
   if (!res.ok) throw new Error(r.error); return r;
 }
+// Suggests a sensible time: the usual one, an hour from now, or early evening if the gym is open.
+function planVisit(r, g, n) {
+  const form = $('plan'), day = g?.days.find(d => d.key === n?.day);
+  form.hidden = Boolean(r.sample) || !day; if (form.hidden) return;
+  const at = ms => new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: g.tz }).format(ms);
+  const soon = Math.ceil((Date.now() + 1_800_000) / 1_800_000) * 1_800_000, fits = day.open.find(([a, b]) => soon >= a && soon + 3_600_000 <= b);
+  const minutes = t => { const [h, m] = t.split(':'); return h * 60 + +m; };
+  const evening = day.open.some(([a, b]) => 1080 >= minutes(at(a)) && 1140 <= minutes(at(a)) + (b - a) / 60_000);
+  $('time').value = n.at ? at(n.at) : fits ? at(soon) : evening ? '18:00' : at(day.open[0][0]);
+  $('planned').textContent = '';
+  form.onsubmit = async e => {
+    e.preventDefault(); $('planned').textContent = 'Checking the hours…';
+    try { const v = await send('/api/visit', { id: g.id, day: n.day, time: $('time').value, quitDay: r.quitDay ?? null }); $('planned').textContent = ''; location.href = e.submitter?.value === 'google' ? v.google : v.ics; }
+    catch (err) { $('planned').textContent = err.message; }
+  };
+}
+function showEmail(r) {
+  $('mailform').hidden = !r.emailOn || r.email === 'on'; $('mailoff').hidden = r.email === 'off';
+  $('mailnote').textContent = { on: 'Email reminders are on.', waiting: 'Check your inbox and press the button in our email to turn it on. Look in spam too.', off: '' }[r.email] ?? '';
+  $('mailform').onsubmit = async e => {
+    e.preventDefault(); $('mailnote').textContent = 'Sending…';
+    try { r.email = (await send('/api/email', { address: $('address').value.trim(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })).email; $('address').value = ''; showEmail(r); } catch (err) { $('mailnote').textContent = err.message; }
+  };
+  $('mailoff').onclick = async () => { try { r.email = (await send('/api/email', { off: true })).email; showEmail(r); } catch (err) { $('mailnote').textContent = err.message; } };
+}
 function showVisit(r) {
   const v = r.visit; latest = r; $('visit').hidden = !v;
   if (r.gymProblem) problem(r.gymProblem);
@@ -106,6 +131,7 @@ function showVisit(r) {
   $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : far ? 'No saved gym near you.' : 'We couldn’t find an open time this week.';
   $('why').textContent = !n ? (far ? '' : 'Check the hours with your gym, or add another one.')
     : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ' That’s before your quit day.' : ''}`;
+  planVisit(r, g, n);
   $('gyms').replaceChildren(...list.map(x => {
     const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];
     li.append(el('strong', x.name), el('span', [x.address.split(',')[0], x.km != null && distance(x.km)].filter(Boolean).join(', '), { className: 'place' }), hoursText(x, day));
@@ -138,6 +164,7 @@ function showReminders(r) {
   if (r.reminders) { text(`Reminders are on. We’ll message you once per break, the day before day ${r.quitDay}.`); button.textContent = 'Turn reminders off'; }
   else if (canPush()) { text(`Get one free notification per break, the day before day ${r.quitDay}.`); button.textContent = 'Warn me before my quit day'; }
   else { button.hidden = true; text(iphone() ? 'On iPhone, tap Share in Safari, then Add to Home Screen. Open Quit Day from there to turn on reminders.' : 'This browser can’t show notifications. Try Chrome, Edge or Firefox.'); }
+  showEmail(r);
   button.onclick = async () => {
     button.disabled = true; $('remindnote').textContent = '';
     try {
