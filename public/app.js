@@ -97,7 +97,7 @@ function planVisit(r, g, n) {
   $('planned').textContent = '';
   form.onsubmit = async e => {
     e.preventDefault(); $('planned').textContent = 'Checking the hours…';
-    try { const v = await send('/api/visit', { id: g.id, day: n.day, time: $('time').value, quitDay: r.quitDay ?? null }); $('planned').textContent = ''; location.href = e.submitter?.value === 'google' ? v.google : v.ics; }
+    try { const v = await send('/api/visit', { id: g.id, day: n.day, time: $('time').value, remind: $('remind').value, quitDay: r.quitDay ?? null }); $('planned').textContent = ''; location.href = e.submitter?.value === 'google' ? v.google : v.ics; }
     catch (err) { $('planned').textContent = err.message; }
   };
 }

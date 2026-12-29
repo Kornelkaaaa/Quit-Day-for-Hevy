@@ -27,8 +27,10 @@
     <button id="near" class="plain" type="button" hidden></button><p id="nearby" class="small" role="status"></p>
     <div id="nonear" class="notice" role="status" hidden><p>We couldn’t find a saved gym near you. Type your city in the search bar to see gyms there.</p><button id="tosearch" class="button" type="button">Search my city</button></div>
     <form id="plan" hidden><label for="time">Put it in my calendar</label>
-      <div class="row tight"><input id="time" type="time" required><button class="button" name="to" value="ics">Apple or Outlook</button><button class="button" name="to" value="google">Google</button></div>
-      <p id="planned" class="small" role="status"></p></form>
+      <div class="row tight"><input id="time" type="time" required><select id="remind" aria-label="Pop-up reminder"><option value="hour">Remind me 1 hour before</option><option value="three">Remind me 3 hours before</option><option value="day">Remind me the day before</option><option value="both">1 hour and the day before</option></select></div>
+      <div class="row tight"><button class="button" name="to" value="ics">Apple or Outlook</button><button class="button" name="to" value="google">Google</button></div>
+      <p id="planned" class="small" role="status"></p>
+      <p class="small">Google sets its own reminders. For an email, choose Add notification on Google’s page, change it to Email, then save.</p></form>
     <ul id="gyms"></ul>
     <p id="source" class="small">Opening hours from <span translate="no">Google Maps</span>. They can be wrong, especially around holidays.</p>
   </div>

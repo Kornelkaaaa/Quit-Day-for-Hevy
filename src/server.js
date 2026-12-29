@@ -5,7 +5,7 @@ import { createStore } from './store.js';
 import { hevyReady, authorizeUrl, exchangeCode, recentWorkouts, accessToken, HevyError } from './hevy.js';
 import { rhythm } from './rhythm.js';
 import { nextVisit, gymDays, travels, instant } from './next.js';
-import { ics, googleLink } from './calendar.js';
+import { ics, googleLink, REMINDERS } from './calendar.js';
 import { gymsReady, searchGyms, gymDetails, validPlaceId } from './gyms.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -117,13 +117,13 @@ async function handle(req, res) {
   if (req.method === 'POST' && req.headers.origin !== new URL(APP_URL).origin) return json(res, 403, { error: 'Open the app and try again.' });
   if (route === 'POST /api/visit') {
     if (!doc) return json(res, 401, { error: 'Connect your Hevy account first.' });
-    const { id, day, time, quitDay } = await body(req);
+    const { id, day, time, quitDay, remind } = await body(req);
     if (!doc.gyms?.includes(id) || !/^\d{4}-\d\d-\d\d$/.test(day) || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return json(res, 400, { error: 'Choose a time first.' });
     const place = await gymDetails(id), week = gymDays(place, Date.now()), [h, m] = time.split(':').map(Number);
     const start = week && instant(day, h * 60 + m, week.tz);
     if (!start || start < Date.now()) return json(res, 400, { error: 'That time has passed. Choose a later one.' });
     if (!week.days[0].spans.some(([a, b]) => start >= a && start + 3_600_000 <= b)) return json(res, 400, { error: 'Your gym isn’t open for a full hour then. Choose another time.' });
-    const visit = { gym: place.displayName?.text || 'Your gym', address: place.formattedAddress || '', start, quitDay: Number.isInteger(quitDay) ? quitDay : null, uid: randomBytes(6).toString('hex') };
+    const visit = { gym: place.displayName?.text || 'Your gym', address: place.formattedAddress || '', start, quitDay: Number.isInteger(quitDay) ? quitDay : null, remind: Object.hasOwn(REMINDERS, remind) ? remind : 'hour', uid: randomBytes(6).toString('hex') };
     const data = Buffer.from(JSON.stringify(visit)).toString('base64url');
     return json(res, 200, { ics: `/visit.ics?v=${data}.${sign(`visit:${data}`)}`, google: googleLink(visit) });
   }
