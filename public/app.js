@@ -87,7 +87,8 @@ async function send(path, data) {
 function showVisit(r) {
   const v = r.visit; latest = r; $('visit').hidden = !v;
   if (r.gymProblem) problem(r.gymProblem);
-  $('finder').hidden = Boolean(r.sample) || !r.gymsOn || r.gymCount >= r.maxGyms;
+  $('finder').hidden = Boolean(r.sample) || !r.gymsOn;
+  $('addlabel').textContent = !r.gymCount ? 'Add your gym to see when to go' : r.gymCount < r.maxGyms ? 'Add another gym' : `You’ve saved ${r.maxGyms} gyms. Remove one to add another.`;
   if (!v) return;
   $('source').hidden = Boolean(r.sample);
   const list = v.gyms.map(x => ({ ...x, km: here && x.where ? km(here, x.where) : null }));
@@ -101,7 +102,7 @@ function showVisit(r) {
   $('near').textContent = here ? 'Stop using my location' : 'Use the gym nearest me';
   $('nearby').textContent = here && g ? `Nearest open gym: ${g.name}. Your location stays on this phone.` : '';
   $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : far ? 'None of your gyms is near you.' : 'We couldn’t find an open time this week.';
-  $('why').textContent = !n ? (far ? (r.gymCount >= r.maxGyms ? 'Remove one below, then add a gym where you are today.' : 'Search below to add one where you are today.') : 'Check the hours with your gym, or add another one.')
+  $('why').textContent = !n ? (far ? 'Search below to add one where you are today.' : 'Check the hours with your gym, or add another one.')
     : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ' That’s before your quit day.' : ''}`;
   $('gyms').replaceChildren(...list.map(x => {
     const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];

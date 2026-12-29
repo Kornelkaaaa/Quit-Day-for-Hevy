@@ -36,7 +36,7 @@ async function body(req) {
   let text = ''; for await (const c of req) { text += c; if (text.length > 4000) throw new HevyError('That request is too large.', { status: 413 }); }
   try { return JSON.parse(text || '{}') || {}; } catch { throw new HevyError('That request could not be read.', { status: 400 }); }
 }
-const MAX_GYMS = 3;
+const MAX_GYMS = 5;
 
 // Everything the "next visit" part shows. A Google problem never hides the quit day itself.
 async function visitFor(starts, result, places) {
