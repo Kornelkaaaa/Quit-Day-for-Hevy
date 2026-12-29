@@ -101,15 +101,6 @@ function planVisit(r, g, n) {
     catch (err) { $('planned').textContent = err.message; }
   };
 }
-function showEmail(r) {
-  $('mailform').hidden = !r.emailOn || r.email === 'on'; $('mailoff').hidden = r.email === 'off';
-  $('mailnote').textContent = { on: 'Email reminders are on.', waiting: 'Check your inbox and press the button in our email to turn it on. Look in spam too.', off: '' }[r.email] ?? '';
-  $('mailform').onsubmit = async e => {
-    e.preventDefault(); $('mailnote').textContent = 'Sending…';
-    try { r.email = (await send('/api/email', { address: $('address').value.trim(), tz: Intl.DateTimeFormat().resolvedOptions().timeZone })).email; $('address').value = ''; showEmail(r); } catch (err) { $('mailnote').textContent = err.message; }
-  };
-  $('mailoff').onclick = async () => { try { r.email = (await send('/api/email', { off: true })).email; showEmail(r); } catch (err) { $('mailnote').textContent = err.message; } };
-}
 function showVisit(r) {
   const v = r.visit; latest = r; $('visit').hidden = !v;
   if (r.gymProblem) problem(r.gymProblem);
@@ -155,32 +146,6 @@ $('finder').onsubmit = async e => {
     $('places').replaceChildren(...places.map(p => { const li = document.createElement('li'), b = el('button', '', { type: 'button', onclick: () => change('/api/gyms/add', p.id) }); b.append(el('strong', p.name), p.address); li.append(b); return li; }));
   } catch (err) { $('found').textContent = err.message; }
 };
-const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const iphone = () => /iPhone|iPad/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-function showReminders(r) {
-  $('remind').hidden = Boolean(r.sample) || r.status !== 'found' || !r.pushKey;
-  const button = $('remindbutton'), text = t => { $('remindtext').textContent = t; };
-  button.hidden = false; button.disabled = false;
-  if (r.reminders) { text(`Reminders are on. We’ll message you once per break, the day before day ${r.quitDay}.`); button.textContent = 'Turn reminders off'; }
-  else if (canPush()) { text(`Get one free notification per break, the day before day ${r.quitDay}.`); button.textContent = 'Warn me before my quit day'; }
-  else { button.hidden = true; text(iphone() ? 'On iPhone, tap Share in Safari, then Add to Home Screen. Open Quit Day from there to turn on reminders.' : 'This browser can’t show notifications. Try Chrome, Edge or Firefox.'); }
-  showEmail(r);
-  button.onclick = async () => {
-    button.disabled = true; $('remindnote').textContent = '';
-    try {
-      if (r.reminders) {
-        await send('/api/reminders', { off: true });
-        await (await (await navigator.serviceWorker?.getRegistration())?.pushManager.getSubscription())?.unsubscribe();
-      } else {
-        if (await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Allow them for this site in your browser, then try again.');
-        await navigator.serviceWorker.register('/sw.js'); const reg = await navigator.serviceWorker.ready;
-        const subscription = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: r.pushKey });
-        await send('/api/reminders', { subscription, tz: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      }
-      r.reminders = !r.reminders; showReminders(r);
-    } catch (e) { button.disabled = false; $('remindnote').textContent = e.message; }
-  };
-}
 function show(r) {
   const [headline, proof] = words(r), found = r.status === 'found';
   $('tag').textContent = r.sample ? 'Sample result from an invented athlete' : ''; $('tag').hidden = !r.sample;
@@ -198,7 +163,7 @@ function show(r) {
   $('today').textContent = d == null ? '' : !found ? `Your last logged workout was ${d ? `${days(d)} ago` : 'today'}.`
     : d < r.quitDay ? `Today is day ${d}. You’re in your normal rhythm.` : d === r.quitDay ? `Today is day ${d}. This is your quit day, so today matters.` : `Today is day ${d}. You’re past your quit day, so today is a good day to go.`;
   $('share').onclick = () => share(r);
-  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); showReminders(r); $('result').hidden = false;
+  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); $('result').hidden = false;
 }
 $('delete').onclick = async () => {
   const r = await fetch('/api/delete', { method: 'POST' }).catch(() => null);

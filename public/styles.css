@@ -23,7 +23,7 @@ figure{margin:0 0 1.5rem}figcaption{font-weight:650;margin-bottom:.75rem}
 #bars .gone i{background:var(--gone)}#bars .edge{border-left:1.5px dashed var(--soft)}
 .today{font-size:1.2rem;font-weight:650}#problem{background:#fff;border-left:4px solid var(--gone);padding:.75rem 1rem}
 h3{font-weight:850;font-stretch:112%;font-size:clamp(1.8rem,7.5vw,2.6rem);line-height:1.05;letter-spacing:-.015em;margin:0 0 .75rem;text-wrap:balance}
-#visit,#finder,#remind{border-top:2px solid var(--ink);padding-top:1.5rem;margin-top:2rem}
+#visit,#finder{border-top:2px solid var(--ink);padding-top:1.5rem;margin-top:2rem}
 #gyms,#places{list-style:none;margin:0 0 1rem;padding:0}#gyms li,#places li{border-top:1px solid var(--line);padding:.8rem 0}
 #gyms strong,#places strong{display:block}#gyms .plain{padding:.35rem 0;margin-left:1rem}#gyms a{font-size:.9rem}
 label{font-weight:650;display:block}.tight{margin:.6rem 0}
@@ -31,4 +31,4 @@ input{flex:1;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--in
 #places button{width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0}#places button:hover strong{text-decoration:underline}
 .place{display:block;color:var(--soft);font-size:.9rem}#near{font-size:1rem;color:var(--ink);font-weight:650}#nearby:empty{display:none}#nearby{margin:.25rem 0 1rem}
 .notice{background:#fff;border-left:4px solid var(--gone);padding:1rem;margin:0 0 1.25rem}.notice p{margin:0 0 .9rem}
-#plan,#mailform{margin:1rem 0}#plan .row{flex-wrap:wrap;gap:.6rem}#time{flex:0 0 8.5rem}#plan .button{padding:.9rem 1rem}
+#plan{margin:1rem 0}#plan .row{flex-wrap:wrap;gap:.6rem}#time{flex:0 0 8.5rem}#plan .button{padding:.9rem 1rem}
