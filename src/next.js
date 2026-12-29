@@ -43,7 +43,10 @@ export function gymDays(place, now) {
   }) };
 }
 
-export function nextVisit({ starts, quitDay = null, gyms, now = Date.now() }) {
+// Hevy doesn't say where a workout happened. Someone with gyms in different time zones has no single "usual time".
+export const travels = (gyms, now = Date.now()) => new Set(gyms.map(g => g.timeZone?.id).filter(Boolean).map(tz => (instant(local(now, tz).key, 0, tz) - Date.parse(`${local(now, tz).key}T00:00:00Z`)))).size > 1;
+
+export function nextVisit({ starts, quitDay = null, gyms, traveller = travels(gyms), now = Date.now() }) {
   const times = starts.map(s => Date.parse(s)).filter(t => t <= now).sort((a, b) => a - b);
   if (!times.length) return null;
   const last = times.at(-1), gaps = times.slice(1).map((t, i) => Math.round((t - times[i]) / DAY)).filter(g => g > 0);
@@ -52,7 +55,7 @@ export function nextVisit({ starts, quitDay = null, gyms, now = Date.now() }) {
   gyms.forEach((place, order) => {
     if (place.businessStatus && place.businessStatus !== 'OPERATIONAL') return;
     const week = gymDays(place, now); if (!week) return;
-    const targetKey = addDays(local(last, week.tz).key, rhythm), usual = habits(times, week.tz);
+    const targetKey = addDays(local(last, week.tz).key, rhythm), usual = traveller ? [] : habits(times, week.tz);
     for (const d of week.days) {
       if (d.key < targetKey) continue;
       const fits = t => t > now && d.spans.some(([a, b]) => t >= a && t + VISIT <= b);

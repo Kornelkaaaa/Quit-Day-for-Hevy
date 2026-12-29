@@ -77,9 +77,10 @@ const distance = d => (d < 1 ? 'less than 1 km away' : `${Math.round(d).toLocale
 function locate() {
   $('nearby').textContent = 'Finding you…';
   navigator.geolocation.getCurrentPosition(p => { here = [p.coords.latitude, p.coords.longitude]; remember(true); showVisit(latest); },
-    () => { remember(false); $('nearby').textContent = 'We couldn’t get your location. Allow it for this site in your browser, then try again.'; }, { timeout: 10_000, maximumAge: 0 });
+    () => { remember(false); $('nearby').textContent = 'We couldn’t get your location. Allow it in your browser, or type your city in the search bar below.'; }, { timeout: 10_000, maximumAge: 0 });
 }
 $('near').onclick = () => { if (here) { here = null; remember(false); showVisit(latest); } else locate(); };
+$('tosearch').onclick = () => { $('query').value = ''; $('finder').scrollIntoView({ block: 'center' }); $('query').focus({ preventScroll: true }); };
 async function send(path, data) {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), r = await res.json();
   if (!res.ok) throw new Error(r.error); return r;
@@ -98,11 +99,12 @@ function showVisit(r) {
     const near = list.filter(x => x.km != null && x.km <= NEAR_KM);
     g = near.find(x => x.next); n = g?.next; far = !near.length;
   }
+  $('nonear').hidden = !far; $('why').hidden = far;
   $('near').hidden = Boolean(r.sample) || list.length < 2 || !navigator.geolocation;
   $('near').textContent = here ? 'Stop using my location' : 'Use the gym nearest me';
   $('nearby').textContent = here && g ? `Nearest open gym: ${g.name}. Your location stays on this phone.` : '';
-  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : far ? 'None of your gyms is near you.' : 'We couldn’t find an open time this week.';
-  $('why').textContent = !n ? (far ? 'Search below to add one where you are today.' : 'Check the hours with your gym, or add another one.')
+  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : far ? 'No saved gym near you.' : 'We couldn’t find an open time this week.';
+  $('why').textContent = !n ? (far ? '' : 'Check the hours with your gym, or add another one.')
     : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ' That’s before your quit day.' : ''}`;
   $('gyms').replaceChildren(...list.map(x => {
     const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];
@@ -123,7 +125,7 @@ $('finder').onsubmit = async e => {
   e.preventDefault(); $('found').textContent = 'Searching…'; $('places').replaceChildren();
   try {
     const { places } = await send('/api/gyms/search', { query: $('query').value });
-    $('found').textContent = places.length ? 'Results from Google Maps. Tap yours to add it.' : 'No gym found. Try adding the town.';
+    $('found').textContent = places.length ? 'Results from Google Maps. Tap yours to add it.' : 'No gym found. Check the spelling, or type just your city.';
     $('places').replaceChildren(...places.map(p => { const li = document.createElement('li'), b = el('button', '', { type: 'button', onclick: () => change('/api/gyms/add', p.id) }); b.append(el('strong', p.name), p.address); li.append(b); return li; }));
   } catch (err) { $('found').textContent = err.message; }
 };

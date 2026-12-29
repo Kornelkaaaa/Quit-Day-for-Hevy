@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { nextVisit, gymDays, instant, local } from '../src/next.js';
+import { travels, nextVisit, gymDays, instant, local } from '../src/next.js';
 const NY = 'America/New_York', now = Date.parse('2026-12-30T01:00:00Z'); // Tue 29 Dec, 20:00 in Morgantown
 const point = (key, h, m = 0) => { const [year, month, day] = key.split('-').map(Number); return { date: { year, month, day }, hour: h, minute: m }; };
 const gym = (list, special = [], extra = {}) => ({ timeZone: { id: NY }, businessStatus: 'OPERATIONAL', currentOpeningHours: { periods: list.map(([k, a, b, k2]) => ({ open: point(k, a), close: point(k2 || k, b) })), specialDays: special.map(k => ({ date: point(k, 0).date })) }, ...extra });
@@ -38,4 +38,10 @@ test('explains why there is no exact time', () => {
   assert.equal(nextVisit({ starts: mornings, quitDay: 4, gyms: g, now: noon }).reason, 'passed');
   assert.equal(nextVisit({ starts: mornings, quitDay: 4, gyms: [gym([['2026-12-30', 10, 16]])], now }).reason, 'shut');
   assert.equal(nextVisit({ starts: mornings.slice(0, 2), quitDay: null, gyms: g, now: noon }).reason, 'no_habit');
+});
+test('claims no usual time for people with gyms in different time zones', () => {
+  const here = gym([['2026-12-30', 6, 23]]), warsaw = { ...gym([['2026-12-30', 6, 22]]), timeZone: { id: 'Europe/Warsaw' } };
+  assert.equal(travels([here, here]), false); assert.equal(travels([here, warsaw]), true);
+  const v = nextVisit({ starts: mornings, quitDay: 4, gyms: [here, warsaw], now });
+  assert.equal(v.at, null); assert.equal(v.reason, 'no_habit');
 });

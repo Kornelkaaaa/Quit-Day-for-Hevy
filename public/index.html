@@ -23,12 +23,13 @@
     <h3 id="go"></h3>
     <p id="why" class="lead"></p>
     <button id="near" class="plain" type="button" hidden></button><p id="nearby" class="small" role="status"></p>
+    <div id="nonear" class="notice" role="status" hidden><p>We couldn’t find a saved gym near you. Type your city in the search bar to see gyms there.</p><button id="tosearch" class="button" type="button">Search my city</button></div>
     <ul id="gyms"></ul>
     <p id="source" class="small">Opening hours from <span translate="no">Google Maps</span>. They can be wrong, especially around holidays.</p>
   </div>
   <form id="finder" hidden>
     <label id="addlabel" for="query">Add your gym to see when to go</label>
-    <div class="row tight"><input id="query" name="query" autocomplete="off" placeholder="Planet Fitness Morgantown" maxlength="100"><button class="button">Search</button></div>
+    <div class="row tight"><input id="query" name="query" autocomplete="off" placeholder="Your city or gym name" maxlength="100"><button class="button">Search</button></div>
     <p id="found" role="status"></p><ul id="places"></ul>
   </form>
   <div class="row"><button id="share" class="button">Share my quit day</button><span id="shared" role="status"></span></div>
