@@ -73,6 +73,7 @@ function showVisit(r) {
   if (r.gymProblem) problem(r.gymProblem);
   $('finder').hidden = Boolean(r.sample) || !r.gymsOn || r.gymCount >= r.maxGyms;
   if (!v) return;
+  $('source').hidden = Boolean(r.sample);
   const g = v.gyms.find(x => x.chosen);
   $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : 'We couldn’t find an open time this week.';
   $('why').textContent = !n ? 'Check the hours with your gym, or add another one.'

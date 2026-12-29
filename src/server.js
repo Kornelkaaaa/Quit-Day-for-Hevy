@@ -64,7 +64,7 @@ function sample(now = Date.now()) {
 
 function sampleGym(now = Date.now()) {
   const day = i => { const d = new Date(now + i * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }; };
-  return { id: 'sample', displayName: { text: 'Sample Gym' }, timeZone: { id: 'UTC' }, currentOpeningHours: { periods: [0, 1, 2, 3, 4, 5, 6].map(i => ({ open: { date: day(i), hour: 0 }, close: { date: day(i), hour: 23, minute: 30 } })) } };
+  return { id: 'sample', displayName: { text: 'Sample Gym' }, timeZone: { id: 'UTC' }, currentOpeningHours: { periods: [0, 1, 2, 3, 4, 5, 6].map(i => ({ open: { date: day(i), hour: 6 }, close: { date: day(i), hour: 22 } })) } };
 }
 
 async function handle(req, res) {
