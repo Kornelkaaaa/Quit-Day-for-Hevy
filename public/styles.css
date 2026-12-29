@@ -29,3 +29,4 @@ h3{font-weight:850;font-stretch:112%;font-size:clamp(1.8rem,7.5vw,2.6rem);line-h
 label{font-weight:650;display:block}.tight{margin:.6rem 0}
 input{flex:1;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}
 #places button{width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0}#places button:hover strong{text-decoration:underline}
+.place{display:block;color:var(--soft);font-size:.9rem}#near{font-size:1rem;color:var(--ink);font-weight:650}#nearby:empty{display:none}#nearby{margin:.25rem 0 1rem}

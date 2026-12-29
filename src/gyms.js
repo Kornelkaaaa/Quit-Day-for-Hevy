@@ -27,4 +27,4 @@ export async function searchGyms(query) {
   return places.length ? places : find(`gyms in ${query}`);
 }
 export const validPlaceId = id => typeof id === 'string' && /^[\w-]{10,300}$/.test(id);
-export const gymDetails = id => google(`/v1/places/${id}`, 'id,displayName,formattedAddress,businessStatus,timeZone,currentOpeningHours,websiteUri,googleMapsUri');
+export const gymDetails = id => google(`/v1/places/${id}`, 'id,location,displayName,formattedAddress,businessStatus,timeZone,currentOpeningHours,websiteUri,googleMapsUri');

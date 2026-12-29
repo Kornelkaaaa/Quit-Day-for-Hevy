@@ -40,12 +40,15 @@ const MAX_GYMS = 3;
 
 // Everything the "next visit" part shows. A Google problem never hides the quit day itself.
 async function visitFor(starts, result, places) {
-  const now = Date.now(), next = nextVisit({ starts, quitDay: result.quitDay, gyms: places, now });
-  const card = (place, i) => {
-    const week = gymDays(place, now), day = week?.days.find(d => d.key === (next?.day || d.key));
+  const now = Date.now(), pick = gyms => nextVisit({ starts, quitDay: result.quitDay, gyms, now });
+  // Each gym also gets its own suggestion, so the phone can choose the nearest one without telling us where it is.
+  const card = place => {
+    const week = gymDays(place, now), at = place.location;
     return { id: place.id, name: place.displayName?.text || 'Your gym', address: place.formattedAddress || '', site: place.websiteUri || null, maps: place.googleMapsUri || null, tz: week?.tz || null,
-      closedForNow: Boolean(place.businessStatus && place.businessStatus !== 'OPERATIONAL'), day: day && { key: day.key, special: day.special, allDay: day.allDay, open: day.open }, chosen: next?.order === i };
+      where: at ? [at.latitude, at.longitude] : null, closedForNow: Boolean(place.businessStatus && place.businessStatus !== 'OPERATIONAL'),
+      days: (week?.days || []).map(({ key, special, allDay, open }) => ({ key, special, allDay, open })), next: pick([place]) };
   };
+  const next = pick(places);
   return { next, gyms: places.map(card) };
 }
 

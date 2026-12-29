@@ -58,30 +58,56 @@ const dayName = (key, tz) => {
 };
 const HOLIDAYS = ['12-24', '12-25', '12-26', '12-31', '01-01'];
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
-function hoursText(g) {
+function hoursText(g, day) {
   if (g.closedForNow) return 'Google says this gym is closed for now.';
-  if (!g.day) return 'Google has no opening hours for this gym.';
-  if (!g.day.open.length) return 'Closed that day.';
-  return g.day.allDay ? 'Open 24 hours' : `Open ${g.day.open.map(([a, b]) => `${clock(a, g.tz)} to ${clock(b, g.tz)}`).join(' and ')}`;
+  if (!day) return 'Google has no opening hours for this gym.';
+  if (!day.open.length) return 'Closed that day.';
+  return day.allDay ? 'Open 24 hours' : `Open ${day.open.map(([a, b]) => `${clock(a, g.tz)} to ${clock(b, g.tz)}`).join(' and ')}`;
 }
+// Location stays on this device: distances are worked out here and never sent anywhere.
+const NEAR_KM = 50;
+let here = null, latest = null;
+const remember = on => { try { on ? localStorage.setItem('near', '1') : localStorage.removeItem('near'); } catch { /* private window */ } };
+const wantsNear = () => { try { return localStorage.getItem('near') === '1'; } catch { return false; } };
+function km([a, b], [c, d]) {
+  const r = Math.PI / 180, h = Math.sin((c - a) * r / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin((d - b) * r / 2) ** 2;
+  return 12742 * Math.asin(Math.sqrt(h));
+}
+const distance = d => (d < 1 ? 'less than 1 km away' : `${Math.round(d).toLocaleString()} km away`);
+function locate() {
+  $('nearby').textContent = 'Finding you…';
+  navigator.geolocation.getCurrentPosition(p => { here = [p.coords.latitude, p.coords.longitude]; remember(true); showVisit(latest); },
+    () => { remember(false); $('nearby').textContent = 'We couldn’t get your location. Allow it for this site in your browser, then try again.'; }, { timeout: 10_000, maximumAge: 0 });
+}
+$('near').onclick = () => { if (here) { here = null; remember(false); showVisit(latest); } else locate(); };
 async function send(path, data) {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), r = await res.json();
   if (!res.ok) throw new Error(r.error); return r;
 }
 function showVisit(r) {
-  const v = r.visit, n = v?.next; $('visit').hidden = !v;
+  const v = r.visit; latest = r; $('visit').hidden = !v;
   if (r.gymProblem) problem(r.gymProblem);
   $('finder').hidden = Boolean(r.sample) || !r.gymsOn || r.gymCount >= r.maxGyms;
   if (!v) return;
   $('source').hidden = Boolean(r.sample);
-  const g = v.gyms.find(x => x.chosen);
-  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : 'We couldn’t find an open time this week.';
-  $('why').textContent = !n ? 'Check the hours with your gym, or add another one.'
-    : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ` That’s before your quit day.` : ''}`;
-  $('gyms').replaceChildren(...v.gyms.map(x => {
-    const li = document.createElement('li'); li.append(el('strong', x.name), hoursText(x));
-    if (x.day?.special) li.append(' (special hours)');
-    else if (x.day && HOLIDAYS.includes(x.day.key.slice(5))) li.append('. Google shows no holiday hours, so check before you go.');
+  const list = v.gyms.map(x => ({ ...x, km: here && x.where ? km(here, x.where) : null }));
+  let n = v.next, g = n && list[n.order], far = false;
+  if (here) {
+    list.sort((a, b) => (a.km ?? Infinity) - (b.km ?? Infinity));
+    const near = list.filter(x => x.km != null && x.km <= NEAR_KM);
+    g = near.find(x => x.next); n = g?.next; far = !near.length;
+  }
+  $('near').hidden = Boolean(r.sample) || list.length < 2 || !navigator.geolocation;
+  $('near').textContent = here ? 'Stop using my location' : 'Use the gym nearest me';
+  $('nearby').textContent = here && g ? `Nearest open gym: ${g.name}. Your location stays on this phone.` : '';
+  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : far ? 'None of your gyms is near you.' : 'We couldn’t find an open time this week.';
+  $('why').textContent = !n ? (far ? (r.gymCount >= r.maxGyms ? 'Remove one below, then add a gym where you are today.' : 'Search below to add one where you are today.') : 'Check the hours with your gym, or add another one.')
+    : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ' That’s before your quit day.' : ''}`;
+  $('gyms').replaceChildren(...list.map(x => {
+    const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];
+    li.append(el('strong', x.name), el('span', [x.address.split(',')[0], x.km != null && distance(x.km)].filter(Boolean).join(', '), { className: 'place' }), hoursText(x, day));
+    if (day?.special) li.append(' (special hours)');
+    else if (day && HOLIDAYS.includes(day.key.slice(5))) li.append('. Google shows no holiday hours, so check before you go.');
     const links = el('div', '');
     if (x.site) links.append(el('a', 'Check on the gym’s site', { href: x.site, target: '_blank', rel: 'noopener' }));
     else if (x.maps) links.append(el('a', 'See it on Google Maps', { href: x.maps, target: '_blank', rel: 'noopener' }));
@@ -133,3 +159,4 @@ async function load() {
   } catch (e) { problem(e.message || 'We couldn’t load your result. Refresh the page.'); }
 }
 await load();
+if (wantsNear() && latest?.visit && !latest.sample && navigator.geolocation) locate();
