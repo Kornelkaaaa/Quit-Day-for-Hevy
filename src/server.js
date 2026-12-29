@@ -5,6 +5,7 @@ import { createStore } from './store.js';
 import { hevyReady, authorizeUrl, exchangeCode, recentWorkouts, HevyError } from './hevy.js';
 import { rhythm } from './rhythm.js';
 import { nextVisit, gymDays, travels } from './next.js';
+import { loadKeys, publicKey, validSubscription, validZone, push, remindEveryone } from './remind.js';
 import { gymsReady, searchGyms, gymDetails, validPlaceId } from './gyms.js';
 
 const PORT = Number(process.env.PORT) || 3000;
@@ -53,7 +54,7 @@ async function visitFor(starts, result, places) {
 }
 
 const FILES = {
-  '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
+  '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/sw.js': ['sw.js', 'text/javascript; charset=utf-8'], '/manifest.webmanifest': ['manifest.webmanifest', 'application/manifest+json'], '/icon-192.png': ['icon-192.png', 'image/png'], '/icon-512.png': ['icon-512.png', 'image/png'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/archivo-latin-wdth-normal.woff2': ['archivo-latin-wdth-normal.woff2', 'font/woff2'], '/archivo-latin-ext-wdth-normal.woff2': ['archivo-latin-ext-wdth-normal.woff2', 'font/woff2'],
 };
 
@@ -70,12 +71,20 @@ function sampleGym(now = Date.now()) {
   return { id: 'sample', displayName: { text: 'Sample Gym' }, timeZone: { id: 'UTC' }, currentOpeningHours: { periods: [0, 1, 2, 3, 4, 5, 6].map(i => ({ open: { date: day(i), hour: 6 }, close: { date: day(i), hour: 22 } })) } };
 }
 
+let lastRound = 0;
 async function handle(req, res) {
   const url = new URL(req.url, APP_URL), path = url.pathname, route = `${req.method} ${path}`;
   if (req.method === 'GET' && FILES[path]) { const [f, type] = FILES[path]; return send(res, 200, await readFile(new URL(`../public/${f}`, import.meta.url)), { 'content-type': type }); }
   if (route === 'GET /privacy' || route === 'GET /terms') {
     const contact = (process.env.CONTACT_EMAIL || 'the contact address in our repository').replace(/[<>&"]/g, '');
     return send(res, 200, (await readFile(new URL(`../public${path}.html`, import.meta.url), 'utf8')).replaceAll('{{CONTACT}}', contact), { 'content-type': 'text/html; charset=utf-8' });
+  }
+  // Called every hour by a free scheduled job, which also wakes the free server. It can only send messages that are
+  // already due, once each, so it needs no password.
+  if (route === 'POST /tasks/remind') {
+    if (Date.now() - lastRound < 10 * 60_000) return json(res, 200, { ok: true, skipped: true });
+    lastRound = Date.now();
+    return json(res, 200, { ok: true, sent: await remindEveryone(store) });
   }
   if (route === 'GET /healthz') return json(res, 200, { ok: true });
   if (route === 'GET /api/demo') { const starts = sample(), r = rhythm(starts); return json(res, 200, { ...r, sample: true, visit: await visitFor(starts, r, [sampleGym()]) }); }
@@ -99,14 +108,28 @@ async function handle(req, res) {
     if (!doc) return json(res, 200, { connected: false, canConnect: hevyReady() });
     // Only start times are used, and nothing about the workouts is stored.
     const starts = (await recentWorkouts(store, userId)).map(w => w.start_time), result = rhythm(starts);
+    if (doc.push) await store.update(userId, async d => { if (d.push) Object.assign(d.push, { quitDay: result.quitDay ?? null, last: result.last }); });
     let visit = null, gymProblem = null;
     if (gymsReady() && doc.gyms?.length) {
       try { visit = await visitFor(starts, result, await Promise.all(doc.gyms.map(gymDetails))); }
       catch (e) { gymProblem = e instanceof HevyError ? e.message : 'We couldn’t check your gym’s hours. Refresh to try again.'; }
     }
-    return json(res, 200, { connected: true, ...result, visit, gymProblem, gymsOn: gymsReady(), gymCount: doc.gyms?.length || 0, maxGyms: MAX_GYMS });
+    return json(res, 200, { connected: true, ...result, visit, gymProblem, reminders: Boolean(doc.push), pushKey: publicKey(), gymsOn: gymsReady(), gymCount: doc.gyms?.length || 0, maxGyms: MAX_GYMS });
   }
   if (req.method === 'POST' && req.headers.origin !== new URL(APP_URL).origin) return json(res, 403, { error: 'Open the app and try again.' });
+  if (route === 'POST /api/reminders') {
+    if (!doc) return json(res, 401, { error: 'Connect your Hevy account first.' });
+    const { subscription, tz, off } = await body(req);
+    if (off) { await store.update(userId, async d => { d.push = null; }); return json(res, 200, { ok: true }); }
+    if (!validSubscription(subscription) || !validZone(tz)) return json(res, 400, { error: 'This browser’s notifications aren’t supported.' });
+    const result = rhythm((await recentWorkouts(store, userId)).map(w => w.start_time));
+    if (!result.quitDay) return json(res, 409, { error: 'You don’t have a quit day yet, so there’s nothing to warn you about.' });
+    const kept = { endpoint: subscription.endpoint, keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth } };
+    const first = await push(kept, { title: 'Reminders are on', body: `We’ll message you once, the day before day ${result.quitDay}.` });
+    if (first !== 'sent') return json(res, 502, { error: 'We couldn’t reach this device. Try again in a minute.' });
+    await store.update(userId, async d => { d.push = { subscription: kept, tz, quitDay: result.quitDay, last: result.last, remindedFor: null }; });
+    return json(res, 200, { ok: true });
+  }
   if (path.startsWith('/api/gyms')) {
     if (!doc) return json(res, 401, { error: 'Connect your Hevy account first.' });
     if (!gymsReady()) return json(res, 503, { error: 'Gym hours aren’t switched on yet.' });
@@ -133,6 +156,7 @@ async function handle(req, res) {
   return json(res, 404, { error: 'Not found.' });
 }
 await store.init();
+await loadKeys(store);
 http.createServer((req, res) => handle(req, res).catch(e => {
   if (!(e instanceof HevyError)) console.error(e);
   json(res, e instanceof HevyError ? e.status : 500, { error: e instanceof HevyError ? e.message : 'Something went wrong on our side. Try again.' });

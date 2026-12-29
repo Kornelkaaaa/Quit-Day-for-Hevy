@@ -2,6 +2,7 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quit Day: find out which day you quit</title>
 <meta name="description" content="Connect Hevy and see the day your gym breaks usually turn long.">
+<link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#EDF1F5">
 <link rel="stylesheet" href="/styles.css"></head>
 <body><main>
 <p class="name">Quit Day</p>
@@ -32,6 +33,11 @@
     <div class="row tight"><input id="query" name="query" autocomplete="off" placeholder="Your city or gym name" maxlength="100"><button class="button">Search</button></div>
     <p id="found" role="status"></p><ul id="places"></ul>
   </form>
+  <div id="remind" hidden>
+    <h3>Want a warning next time?</h3>
+    <p id="remindtext" class="lead"></p>
+    <button id="remindbutton" class="button" type="button"></button><p id="remindnote" class="small" role="status"></p>
+  </div>
   <div class="row"><button id="share" class="button">Share my quit day</button><span id="shared" role="status"></span></div>
   <p class="small">We count time between saved workouts. We can't see holidays, illness or sessions you didn't log.</p>
   <button id="delete" class="plain" hidden>Disconnect and delete my data</button>

@@ -16,7 +16,7 @@ export function rhythm(startTimes, { now = Date.now() } = {}) {
   const long = breaks.filter(b => b >= LONG).length;
   const today = times.length ? Math.floor((now - times.at(-1)) / DAY) : null;
   const bars = Array.from({ length: LONG }, (_, i) => ({ day: i + 1, count: i + 1 === LONG ? long : breaks.filter(b => b === i + 1).length }));
-  const base = { outings: outings.length, breaks: breaks.length, longBreaks: long, longest: breaks.length ? Math.max(...breaks) : 0, daysSinceLast: today, bars };
+  const base = { outings: outings.length, breaks: breaks.length, longBreaks: long, last: times.length ? new Date(times.at(-1)).toISOString() : null, longest: breaks.length ? Math.max(...breaks) : 0, daysSinceLast: today, bars };
   if (breaks.length < MIN_BREAKS) return { ...base, status: 'too_little' };
   if (long < 2) return { ...base, status: 'steady' };
   for (let d = 2; d < LONG; d++) {

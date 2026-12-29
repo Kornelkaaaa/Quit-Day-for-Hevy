@@ -3,8 +3,8 @@ Find out which day you quit the gym. Connect Hevy once, and Quit Day shows the d
 
 An independent companion for Hevy, not affiliated with or endorsed by it.
 
-**Working now:** Hevy sign-in, your result, a sample result without signing in, sharing, your next visit based on your gym’s opening hours, and one-tap deletion.
-**Planned for the Hevy Labs entry:** a message before your quit day, and a lighter session you approve.
+**Working now:** Hevy sign-in, your result, a sample result without signing in, sharing, your next visit based on your gym’s opening hours, one warning before your quit day, and one-tap deletion.
+**Planned for the Hevy Labs entry:** a lighter session you approve.
 
 ## Run it
 Needs Node 22. Run `npm ci`, then `npm start`, and open http://localhost:3000.
