@@ -4,6 +4,8 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createStore } from './store.js';
 import { hevyReady, authorizeUrl, exchangeCode, recentWorkouts, HevyError } from './hevy.js';
 import { rhythm } from './rhythm.js';
+import { nextVisit, gymDays } from './next.js';
+import { gymsReady, searchGyms, gymDetails, validPlaceId } from './gyms.js';
 
 const PORT = Number(process.env.PORT) || 3000;
 const APP_URL = (process.env.APP_URL || process.env.RENDER_EXTERNAL_URL || `http://localhost:${PORT}`).replace(/\/$/, '');
@@ -30,6 +32,23 @@ const send = (res, status, body, h = {}) => { res.writeHead(status, { ...HEADERS
 const json = (res, status, data, h) => send(res, status, JSON.stringify(data), { 'content-type': 'application/json; charset=utf-8', ...h });
 const go = (res, location, set) => send(res, 302, '', { location, ...(set && { 'set-cookie': set }) });
 
+async function body(req) {
+  let text = ''; for await (const c of req) { text += c; if (text.length > 4000) throw new HevyError('That request is too large.', { status: 413 }); }
+  try { return JSON.parse(text || '{}') || {}; } catch { throw new HevyError('That request could not be read.', { status: 400 }); }
+}
+const MAX_GYMS = 3;
+
+// Everything the "next visit" part shows. A Google problem never hides the quit day itself.
+async function visitFor(starts, result, places) {
+  const now = Date.now(), next = nextVisit({ starts, quitDay: result.quitDay, gyms: places, now });
+  const card = (place, i) => {
+    const week = gymDays(place, now), day = week?.days.find(d => d.key === (next?.day || d.key));
+    return { id: place.id, name: place.displayName?.text || 'Your gym', address: place.formattedAddress || '', site: place.websiteUri || null, maps: place.googleMapsUri || null, tz: week?.tz || null,
+      closedForNow: Boolean(place.businessStatus && place.businessStatus !== 'OPERATIONAL'), day: day && { key: day.key, special: day.special, allDay: day.allDay, open: day.open }, chosen: next?.order === i };
+  };
+  return { next, gyms: places.map(card) };
+}
+
 const FILES = {
   '/': ['index.html', 'text/html; charset=utf-8'], '/app.js': ['app.js', 'text/javascript; charset=utf-8'], '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
   '/archivo-latin-wdth-normal.woff2': ['archivo-latin-wdth-normal.woff2', 'font/woff2'], '/archivo-latin-ext-wdth-normal.woff2': ['archivo-latin-ext-wdth-normal.woff2', 'font/woff2'],
@@ -43,15 +62,20 @@ function sample(now = Date.now()) {
   return out.map(x => new Date(x).toISOString());
 }
 
+function sampleGym(now = Date.now()) {
+  const day = i => { const d = new Date(now + i * DAY); return { year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }; };
+  return { id: 'sample', displayName: { text: 'Sample Gym' }, timeZone: { id: 'UTC' }, currentOpeningHours: { periods: [0, 1, 2, 3, 4, 5, 6].map(i => ({ open: { date: day(i), hour: 0 }, close: { date: day(i), hour: 23, minute: 30 } })) } };
+}
+
 async function handle(req, res) {
   const url = new URL(req.url, APP_URL), path = url.pathname, route = `${req.method} ${path}`;
   if (req.method === 'GET' && FILES[path]) { const [f, type] = FILES[path]; return send(res, 200, await readFile(new URL(`../public/${f}`, import.meta.url)), { 'content-type': type }); }
-  if (route === 'GET /privacy') {
+  if (route === 'GET /privacy' || route === 'GET /terms') {
     const contact = (process.env.CONTACT_EMAIL || 'the contact address in our repository').replace(/[<>&"]/g, '');
-    return send(res, 200, (await readFile(new URL('../public/privacy.html', import.meta.url), 'utf8')).replaceAll('{{CONTACT}}', contact), { 'content-type': 'text/html; charset=utf-8' });
+    return send(res, 200, (await readFile(new URL(`../public${path}.html`, import.meta.url), 'utf8')).replaceAll('{{CONTACT}}', contact), { 'content-type': 'text/html; charset=utf-8' });
   }
   if (route === 'GET /healthz') return json(res, 200, { ok: true });
-  if (route === 'GET /api/demo') return json(res, 200, { ...rhythm(sample()), sample: true });
+  if (route === 'GET /api/demo') { const starts = sample(), r = rhythm(starts); return json(res, 200, { ...r, sample: true, visit: await visitFor(starts, r, [sampleGym()]) }); }
   if (route === 'GET /connect') {
     if (!hevyReady()) return go(res, '/?problem=not_ready');
     const state = randomBytes(24).toString('base64url');
@@ -71,10 +95,35 @@ async function handle(req, res) {
   if (route === 'GET /api/result') {
     if (!doc) return json(res, 200, { connected: false, canConnect: hevyReady() });
     // Only start times are used, and nothing about the workouts is stored.
-    return json(res, 200, { connected: true, ...rhythm((await recentWorkouts(store, userId)).map(w => w.start_time)) });
+    const starts = (await recentWorkouts(store, userId)).map(w => w.start_time), result = rhythm(starts);
+    let visit = null, gymProblem = null;
+    if (gymsReady() && doc.gyms?.length) {
+      try { visit = await visitFor(starts, result, await Promise.all(doc.gyms.map(gymDetails))); }
+      catch (e) { gymProblem = e instanceof HevyError ? e.message : 'We couldn’t check your gym’s hours. Refresh to try again.'; }
+    }
+    return json(res, 200, { connected: true, ...result, visit, gymProblem, gymsOn: gymsReady(), gymCount: doc.gyms?.length || 0, maxGyms: MAX_GYMS });
+  }
+  if (req.method === 'POST' && req.headers.origin !== new URL(APP_URL).origin) return json(res, 403, { error: 'Open the app and try again.' });
+  if (path.startsWith('/api/gyms')) {
+    if (!doc) return json(res, 401, { error: 'Connect your Hevy account first.' });
+    if (!gymsReady()) return json(res, 503, { error: 'Gym hours aren’t switched on yet.' });
+    if (route === 'POST /api/gyms/search') {
+      const q = String((await body(req)).query || '').trim().slice(0, 100);
+      if (q.length < 3) return json(res, 400, { error: 'Type your gym’s name and town.' });
+      return json(res, 200, { places: await searchGyms(q) });
+    }
+    if (route === 'POST /api/gyms/add' || route === 'POST /api/gyms/remove') {
+      const { id } = await body(req), adding = path.endsWith('add');
+      if (!validPlaceId(id)) return json(res, 400, { error: 'Choose a gym from the list.' });
+      const full = await store.update(userId, async d => {
+        const rest = (d.gyms || []).filter(g => g !== id);
+        if (adding && rest.length >= MAX_GYMS) return true;
+        d.gyms = adding ? [...rest, id] : rest; return false;
+      });
+      return full ? json(res, 409, { error: `You can save ${MAX_GYMS} gyms. Remove one first.` }) : json(res, 200, { ok: true });
+    }
   }
   if (route === 'POST /api/delete') {
-    if (req.headers.origin !== new URL(APP_URL).origin) return json(res, 403, { error: 'Open the app and try again.' });
     if (userId) await store.remove(userId);
     return json(res, 200, { ok: true }, { 'set-cookie': cookie('quitday', '', 0) });
   }

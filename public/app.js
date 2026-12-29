@@ -50,6 +50,55 @@ async function share(r) {
     setTimeout(() => URL.revokeObjectURL(a.href), 10_000); $('shared').textContent = 'Picture saved to your device';
   } catch (e) { if (e.name !== 'AbortError') $('shared').textContent = 'The picture couldn’t be made in this browser.'; }
 }
+const clock = (ms, tz) => new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', timeZone: tz }).format(ms);
+const dayName = (key, tz) => {
+  const keyAt = t => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(t);
+  if (key === keyAt(Date.now())) return 'today'; if (key === keyAt(Date.now() + 86_400_000)) return 'tomorrow';
+  return `on ${new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' }).format(Date.parse(`${key}T00:00:00Z`))}`;
+};
+const HOLIDAYS = ['12-24', '12-25', '12-26', '12-31', '01-01'];
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+function hoursText(g) {
+  if (g.closedForNow) return 'Google says this gym is closed for now.';
+  if (!g.day) return 'Google has no opening hours for this gym.';
+  if (!g.day.open.length) return 'Closed that day.';
+  return g.day.allDay ? 'Open 24 hours' : `Open ${g.day.open.map(([a, b]) => `${clock(a, g.tz)} to ${clock(b, g.tz)}`).join(' and ')}`;
+}
+async function send(path, data) {
+  const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), r = await res.json();
+  if (!res.ok) throw new Error(r.error); return r;
+}
+function showVisit(r) {
+  const v = r.visit, n = v?.next; $('visit').hidden = !v;
+  if (r.gymProblem) problem(r.gymProblem);
+  $('finder').hidden = Boolean(r.sample) || !r.gymsOn || r.gymCount >= r.maxGyms;
+  if (!v) return;
+  const g = v.gyms.find(x => x.chosen);
+  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : 'We couldn’t find an open time this week.';
+  $('why').textContent = !n ? 'Check the hours with your gym, or add another one.'
+    : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ` That’s before your quit day.` : ''}`;
+  $('gyms').replaceChildren(...v.gyms.map(x => {
+    const li = document.createElement('li'); li.append(el('strong', x.name), hoursText(x));
+    if (x.day?.special) li.append(' (special hours)');
+    else if (x.day && HOLIDAYS.includes(x.day.key.slice(5))) li.append('. Google shows no holiday hours, so check before you go.');
+    const links = el('div', '');
+    if (x.site) links.append(el('a', 'Check on the gym’s site', { href: x.site, target: '_blank', rel: 'noopener' }));
+    else if (x.maps) links.append(el('a', 'See it on Google Maps', { href: x.maps, target: '_blank', rel: 'noopener' }));
+    if (!r.sample) links.append(el('button', 'Remove', { className: 'plain', ariaLabel: `Remove ${x.name}`, onclick: () => change('/api/gyms/remove', x.id) }));
+    li.append(links); return li;
+  }));
+}
+async function change(path, id) {
+  try { await send(path, { id }); $('places').replaceChildren(); $('query').value = ''; $('found').textContent = ''; await load(); } catch (e) { $('found').textContent = e.message; }
+}
+$('finder').onsubmit = async e => {
+  e.preventDefault(); $('found').textContent = 'Searching…'; $('places').replaceChildren();
+  try {
+    const { places } = await send('/api/gyms/search', { query: $('query').value });
+    $('found').textContent = places.length ? 'Results from Google Maps. Tap yours to add it.' : 'No gym found. Try adding the town.';
+    $('places').replaceChildren(...places.map(p => { const li = document.createElement('li'), b = el('button', '', { type: 'button', onclick: () => change('/api/gyms/add', p.id) }); b.append(el('strong', p.name), p.address); li.append(b); return li; }));
+  } catch (err) { $('found').textContent = err.message; }
+};
 function show(r) {
   const [headline, proof] = words(r), found = r.status === 'found';
   $('tag').textContent = r.sample ? 'Sample result from an invented athlete' : ''; $('tag').hidden = !r.sample;
@@ -67,7 +116,7 @@ function show(r) {
   $('today').textContent = d == null ? '' : !found ? `Your last logged workout was ${d ? `${days(d)} ago` : 'today'}.`
     : d < r.quitDay ? `Today is day ${d}. You’re in your normal rhythm.` : d === r.quitDay ? `Today is day ${d}. This is your quit day, so today matters.` : `Today is day ${d}. You’re past your quit day, so today is a good day to go.`;
   $('share').onclick = () => share(r);
-  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); $('result').hidden = false;
+  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); $('result').hidden = false;
 }
 $('delete').onclick = async () => {
   const r = await fetch('/api/delete', { method: 'POST' }).catch(() => null);
@@ -75,8 +124,11 @@ $('delete').onclick = async () => {
 };
 const p = new URLSearchParams(location.search).get('problem');
 if (PROBLEMS[p]) { problem(PROBLEMS[p]); history.replaceState(null, '', '/'); }
-try {
-  const res = await fetch('/api/result'), r = await res.json();
-  if (!res.ok) throw new Error(r.error);
-  if (r.connected) { $('intro').hidden = true; $('delete').hidden = false; show(r); } else show(await (await fetch('/api/demo')).json());
-} catch (e) { problem(e.message || 'We couldn’t load your result. Refresh the page.'); }
+async function load() {
+  try {
+    const res = await fetch('/api/result'), r = await res.json();
+    if (!res.ok) throw new Error(r.error);
+    if (r.connected) { $('intro').hidden = true; $('delete').hidden = false; show(r); } else show(await (await fetch('/api/demo')).json());
+  } catch (e) { problem(e.message || 'We couldn’t load your result. Refresh the page.'); }
+}
+await load();

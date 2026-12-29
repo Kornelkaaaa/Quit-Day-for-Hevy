@@ -10,7 +10,7 @@
   <h1>Which day do you quit the gym?</h1>
   <p class="lead">Your Hevy history knows. Connect it once to see the day your breaks usually turn long.</p>
   <a class="button" href="/connect">Connect with Hevy</a>
-  <p class="small">We read when you trained, and store none of your workouts. Independent, and not affiliated with Hevy. <a href="/privacy">Privacy</a></p>
+  <p class="small">We read when you trained, and store none of your workouts. Independent, and not affiliated with Hevy. <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
 </section>
 <section id="result" aria-live="polite" hidden>
   <p id="tag" class="small"></p>
@@ -19,6 +19,17 @@
   <figure><figcaption>How long your breaks lasted, in days</figcaption><ol id="bars"></ol>
     <p id="key" class="small"></p></figure>
   <p id="today" class="today"></p>
+  <div id="visit" hidden>
+    <h3 id="go"></h3>
+    <p id="why" class="lead"></p>
+    <ul id="gyms"></ul>
+    <p class="small">Opening hours from <span translate="no">Google Maps</span>. They can be wrong, especially around holidays.</p>
+  </div>
+  <form id="finder" hidden>
+    <label for="query">Add your gym to see when to go</label>
+    <div class="row tight"><input id="query" name="query" autocomplete="off" placeholder="Gym name and town" maxlength="100"><button class="button">Search</button></div>
+    <p id="found" role="status"></p><ul id="places"></ul>
+  </form>
   <div class="row"><button id="share" class="button">Share my quit day</button><span id="shared" role="status"></span></div>
   <p class="small">We count time between saved workouts. We can't see holidays, illness or sessions you didn't log.</p>
   <button id="delete" class="plain" hidden>Disconnect and delete my data</button>
