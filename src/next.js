@@ -1,4 +1,5 @@
-// Picks the next visit: a day that fits this person's rhythm, at a time they really train, while the gym is open.
+// Picks the next day to go: one that fits this person's rhythm, when a saved gym is open. It never guesses a time of day,
+// because Hevy doesn't say which time zone a workout happened in.
 const MIN = 60_000, HOUR = 60 * MIN, DAY = 24 * HOUR;
 const VISIT = HOUR; // the gym must stay open for at least an hour after arriving
 
@@ -24,12 +25,6 @@ export function openTimes(hours, tz, now) {
   return merged;
 }
 
-// The clock times this person starts most often, best first. Needs three sessions to count as a habit.
-function habits(starts, tz) {
-  const count = new Map();
-  for (const s of starts) { const m = Math.round(local(s, tz).minutes / 30) * 30 % 1440; count.set(m, (count.get(m) || 0) + 1); }
-  return [...count].filter(([, n]) => n >= 3).sort((a, b) => b[1] - a[1]).map(([m]) => m);
-}
 const median = a => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 
 export function gymDays(place, now) {
@@ -43,10 +38,7 @@ export function gymDays(place, now) {
   }) };
 }
 
-// Hevy doesn't say where a workout happened. Someone with gyms in different time zones has no single "usual time".
-export const travels = (gyms, now = Date.now()) => new Set(gyms.map(g => g.timeZone?.id).filter(Boolean).map(tz => (instant(local(now, tz).key, 0, tz) - Date.parse(`${local(now, tz).key}T00:00:00Z`)))).size > 1;
-
-export function nextVisit({ starts, quitDay = null, gyms, traveller = travels(gyms), now = Date.now() }) {
+export function nextVisit({ starts, quitDay = null, gyms, now = Date.now() }) {
   const times = starts.map(s => Date.parse(s)).filter(t => t <= now).sort((a, b) => a - b);
   if (!times.length) return null;
   const last = times.at(-1), gaps = times.slice(1).map((t, i) => Math.round((t - times[i]) / DAY)).filter(g => g > 0);
@@ -55,18 +47,12 @@ export function nextVisit({ starts, quitDay = null, gyms, traveller = travels(gy
   gyms.forEach((place, order) => {
     if (place.businessStatus && place.businessStatus !== 'OPERATIONAL') return;
     const week = gymDays(place, now); if (!week) return;
-    const targetKey = addDays(local(last, week.tz).key, rhythm), usual = traveller ? [] : habits(times, week.tz);
+    const targetKey = addDays(local(last, week.tz).key, rhythm);
     for (const d of week.days) {
       if (d.key < targetKey) continue;
-      const fits = t => t > now && d.spans.some(([a, b]) => t >= a && t + VISIT <= b);
-      const m = usual.slice(0, 3).find(x => fits(instant(d.key, x, week.tz)));
-      const window = d.open.find(([a, b]) => b - Math.max(a, now) >= VISIT);
-      if (m == null && !window) continue;
-      const at = m == null ? null : instant(d.key, m, week.tz);
-      // Soonest day first, then a time they really use, then the order they saved their gyms in.
-      const rank = `${d.key} ${at == null ? 1 : 0} ${order}`;
-      const reason = at != null ? 'usual' : !usual.length ? 'no_habit' : usual.slice(0, 3).every(x => instant(d.key, x, week.tz) <= now) ? 'passed' : 'shut';
-      if (!best || rank < best.rank) best = { rank, order, day: d.key, at, reason, tz: week.tz };
+      if (!d.open.some(([a, b]) => b - Math.max(a, now) >= VISIT)) continue;
+      const rank = `${d.key} ${order}`; // soonest day first, then the order they saved their gyms in
+      if (!best || rank < best.rank) best = { rank, order, day: d.key, tz: week.tz };
       break;
     }
   });

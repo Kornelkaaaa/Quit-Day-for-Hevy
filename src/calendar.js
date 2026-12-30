@@ -15,7 +15,7 @@ export function alarms(v, now = Date.now()) {
   return ahead.length ? ahead : [v.start - HOUR > now ? 60 : 0];
 }
 const title = v => `Gym: ${v.gym}`;
-const note = v => `${v.quitDay ? `Your quit day is ${v.quitDay}. ` : ''}Even 20 minutes counts.`;
+const note = v => `${v.quitDay ? `Your limit is ${v.quitDay} day${v.quitDay === 1 ? '' : 's'} off. ` : ''}Even 20 minutes counts.`;
 export function ics(v, now = Date.now()) {
   return `${['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Quit Day//EN', 'BEGIN:VEVENT', `UID:${v.start}-${v.uid}@quit-day`, `DTSTAMP:${stamp(now)}`, `DTSTART:${stamp(v.start)}`, `DTEND:${stamp(v.start + HOUR)}`,
     `SUMMARY:${escape(title(v))}`, `LOCATION:${escape(v.address)}`, `DESCRIPTION:${escape(note(v))}`, ...alarms(v, now).flatMap(m => ['BEGIN:VALARM', 'ACTION:DISPLAY', `DESCRIPTION:${escape(title(v))}`, `TRIGGER:-PT${m}M`, 'END:VALARM']), 'END:VEVENT', 'END:VCALENDAR'].map(fold).join('\r\n')}\r\n`;

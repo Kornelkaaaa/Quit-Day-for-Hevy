@@ -7,9 +7,12 @@ const PROBLEMS = {
 const problem = t => { $('problem').textContent = t; $('problem').hidden = false; };
 const days = n => `${n} day${n === 1 ? '' : 's'}`;
 
-const pct = (a, b) => `${Math.round(a / b * 100)}%`;
 function words(r) {
-  if (r.status === 'found') return [`Your quit day is ${r.quitDay}.`, `Rest days are normal: ${r.breaks - r.reached} of your ${r.breaks} breaks ended by day ${r.quitDay}. Of the ${r.reached} that went past it, ${r.longBreaks} lasted 10 days or more.`, `So your risk of a long break goes from ${pct(r.longBreaks, r.breaks)} on any break to ${pct(r.longBreaks, r.reached)} once you pass day ${r.quitDay}.`];
+  if (r.status === 'found') {
+    const limit = days(r.quitDay);
+    return [`Come back within ${limit}.`, `Short breaks are normal. But when you stay away longer than ${limit}, you often don’t come back for 10 days or more. We call that your quit day.`,
+      `How we know: ${r.breaks - r.reached} of your ${r.breaks} breaks ended within ${limit}. Of the ${r.reached} longer ones, ${r.longBreaks} lasted 10 days or more. That’s ${Math.round(r.longBreaks / r.reached * 100)}%.`];
+  }
   if (r.status === 'steady') return ['You don’t disappear.', `Only ${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more. There’s no quit day to find.`];
   if (r.status === 'unclear') return ['You have no clear quit day.', `${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more, but no day stands out as the turning point.`];
   return ['It’s too early to tell.', `We need about 20 breaks between workouts, and you have ${r.breaks}. Keep logging and come back.`];
@@ -24,26 +27,28 @@ async function picture(r) {
     do g.font = `${weight} ${size}px Archivo`; while (g.measureText(t).width > width && (size -= 4) > 20);
     g.fillText(t, x, y);
   };
-  if (found) { text('My quit day is', left, 330, 120, 850, 'semi-expanded'); text(String(r.quitDay), left - 14, 750, 520, 850, 'semi-expanded'); }
+  if (found) {
+    const n = String(r.quitDay); text('I can rest for', left, 330, 120, 850, 'semi-expanded'); text(n, left - 14, 700, 460, 850, 'semi-expanded');
+    text(r.quitDay === 1 ? 'day.' : 'days.', left + g.measureText(n).width + 30, 700, 150, 850, 'semi-expanded'); text('After that, I quit the gym.', left, 850, 72, 850, 'semi-expanded');
+  }
   else { text('I don’t', left, 440, 200, 850, 'semi-expanded'); text('quit.', left, 660, 200, 850, 'semi-expanded'); }
   const base = 1290, slot = width / r.bars.length, top = Math.max(1, ...r.bars.map(b => b.count));
   g.textAlign = 'center';
   r.bars.forEach((b, i) => {
-    const h = b.count / top * 420, x = left + slot * i + slot / 2;
+    const h = b.count / top * 320, x = left + slot * i + slot / 2;
     g.fillStyle = found && b.day > r.quitDay ? '#E09A00' : '#2F4BDB';
     if (h) { g.beginPath(); g.roundRect(x - 29, base - h, 58, h, [8, 8, 0, 0]); g.fill(); }
     g.fillStyle = ink; text(b.day === r.bars.length ? `${b.day}+` : b.day, x, base + 52, 36, 500);
   });
   g.fillRect(left, base, width, 3); g.textAlign = 'left';
   text('Days between my workouts', left, base + 115, 40, 500);
-  if (found) text(`Up to day ${r.quitDay} it’s rest. After that, it’s risky.`, left, base + 175, 40, 650);
-  text('What’s yours?', left, 1590, 92, 850, 'semi-expanded');
+  text('What’s your limit?', left, 1590, 92, 850, 'semi-expanded');
   text(location.host, left, 1660, 42, 600);
   return new Promise(done => c.toBlob(done, 'image/png'));
 }
 async function share(r) {
   const found = r.status === 'found';
-  const text = found ? `My gym quit day is ${r.quitDay}. What’s yours?` : 'I don’t have a gym quit day. What’s yours?';
+  const text = found ? `I can rest for ${days(r.quitDay)}. After that, I quit the gym. What’s your limit?` : 'I don’t quit the gym. What’s your limit?';
   $('shared').textContent = '';
   try {
     const file = new File([await picture(r)], 'my-quit-day.png', { type: 'image/png' });
@@ -87,7 +92,7 @@ async function send(path, data) {
   const res = await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) }), r = await res.json();
   if (!res.ok) throw new Error(r.error); return r;
 }
-// Suggests a sensible time: the usual one, an hour from now, or early evening if the gym is open.
+// Suggests a sensible time: an hour from now, or early evening if the gym is open.
 function planVisit(r, g, n) {
   const form = $('plan'), day = g?.days.find(d => d.key === n?.day);
   form.hidden = Boolean(r.sample) || !day; if (form.hidden) return;
@@ -95,7 +100,7 @@ function planVisit(r, g, n) {
   const soon = Math.ceil((Date.now() + 1_800_000) / 1_800_000) * 1_800_000, fits = day.open.find(([a, b]) => soon >= a && soon + 3_600_000 <= b);
   const minutes = t => { const [h, m] = t.split(':'); return h * 60 + +m; };
   const evening = day.open.some(([a, b]) => 1080 >= minutes(at(a)) && 1140 <= minutes(at(a)) + (b - a) / 60_000);
-  $('time').value = n.at ? at(n.at) : fits ? at(soon) : evening ? '18:00' : at(day.open[0][0]);
+  $('time').value = fits ? at(soon) : evening ? '18:00' : at(day.open[0][0]);
   $('planned').textContent = '';
   form.onsubmit = async e => {
     e.preventDefault(); $('planned').textContent = 'Checking the hours…';
@@ -121,9 +126,9 @@ function showVisit(r) {
   $('near').hidden = Boolean(r.sample) || list.length < 2 || !navigator.geolocation;
   $('near').textContent = here ? 'Stop using my location' : 'Use the gym nearest me';
   $('nearby').textContent = here && g ? `Nearest open gym: ${g.name}. Your location stays on this phone.` : '';
-  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}${n.at ? ` at ${clock(n.at, n.tz)}` : ''}.` : far ? 'No saved gym near you.' : 'We couldn’t find an open time this week.';
+  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}.` : far ? 'No saved gym near you.' : 'We couldn’t find an open time this week.';
   $('why').textContent = !n ? (far ? '' : 'Check the hours with your gym, or add another one.')
-    : `${{ usual: `You often train at this time, and ${g.name} is open.`, passed: `Your usual time has passed, but ${g.name} is still open.`, no_habit: `${g.name} is open, so pick any time that suits you.`, shut: `${g.name} isn’t open at your usual time that day, so check the hours below.` }[n.reason]}${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ' That’s before your quit day.' : ''}`;
+    : `${g.name} is open, so pick a time that suits you.${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ` That keeps you within your ${days(r.quitDay)}.` : ''}`;
   planVisit(r, g, n);
   $('gyms').replaceChildren(...list.map(x => {
     const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];
@@ -160,10 +165,10 @@ function show(r) {
     li.setAttribute('aria-label', `${last ? `${day} or more days` : days(day)}: ${count} breaks`);
     li.append(count || '', bar, label); return li;
   }));
-  $('key').textContent = found ? `Blue is rest: you were back by day ${r.quitDay}. Yellow is risky: the break went past it.` : '';
+  $('key').textContent = found ? `Blue: you came back within ${days(r.quitDay)}. Yellow: you stayed away longer.` : '';
   const d = r.daysSinceLast;
   $('today').textContent = d == null ? '' : !found ? `Your last logged workout was ${d ? `${days(d)} ago` : 'today'}.`
-    : d < r.quitDay ? `Today is day ${d}. That’s normal rest for you.` : d === r.quitDay ? `Today is day ${d}. That’s your quit day, so go today or tomorrow.` : `Today is day ${d}. You’re past your quit day, so today is a good day to go.`;
+    : d < r.quitDay ? `You’ve had ${days(d)} off. That’s normal rest for you.` : d === r.quitDay ? `You’ve had ${days(d)} off. That’s your limit, so go today.` : `You’ve had ${days(d)} off, and your limit is ${r.quitDay}. Go today and break the pattern.`;
   $('share').onclick = () => share(r);
   $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); $('result').hidden = false;
 }

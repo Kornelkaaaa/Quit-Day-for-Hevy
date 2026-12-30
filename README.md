@@ -1,5 +1,5 @@
 # Quit Day for Hevy
-Rest days are fine. Quit Day finds the point where your rest tends to turn into a long break from the gym. Connect Hevy once, and Quit Day shows the day your breaks usually turn long.
+See how many days off you can take before a short rest turns into a long break from the gym.
 
 An independent companion for Hevy, not affiliated with or endorsed by it.
 

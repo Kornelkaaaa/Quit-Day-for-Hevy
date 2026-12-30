@@ -4,7 +4,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createStore } from './store.js';
 import { hevyReady, authorizeUrl, exchangeCode, recentWorkouts, accessToken, HevyError } from './hevy.js';
 import { rhythm } from './rhythm.js';
-import { nextVisit, gymDays, travels, instant } from './next.js';
+import { nextVisit, gymDays, instant } from './next.js';
 import { ics, googleLink, REMINDERS } from './calendar.js';
 import { gymsReady, searchGyms, gymDetails, validPlaceId } from './gyms.js';
 
@@ -41,7 +41,7 @@ const MAX_GYMS = 5;
 
 // Everything the "next visit" part shows. A Google problem never hides the quit day itself.
 async function visitFor(starts, result, places) {
-  const now = Date.now(), traveller = travels(places, now), pick = gyms => nextVisit({ starts, quitDay: result.quitDay, gyms, traveller, now });
+  const now = Date.now(), pick = gyms => nextVisit({ starts, quitDay: result.quitDay, gyms, now });
   // Each gym also gets its own suggestion, so the phone can choose the nearest one without telling us where it is.
   const card = place => {
     const week = gymDays(place, now), at = place.location;
