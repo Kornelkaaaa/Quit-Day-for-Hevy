@@ -7,8 +7,9 @@ const PROBLEMS = {
 const problem = t => { $('problem').textContent = t; $('problem').hidden = false; };
 const days = n => `${n} day${n === 1 ? '' : 's'}`;
 
+const pct = (a, b) => `${Math.round(a / b * 100)}%`;
 function words(r) {
-  if (r.status === 'found') return [`Your quit day is ${r.quitDay}.`, `After day ${r.quitDay}, you tend to disappear. ${r.reached} of your breaks went past it, and ${r.longBreaks} of those lasted 10 days or more.`];
+  if (r.status === 'found') return [`Your quit day is ${r.quitDay}.`, `Rest days are normal: ${r.breaks - r.reached} of your ${r.breaks} breaks ended by day ${r.quitDay}. Of the ${r.reached} that went past it, ${r.longBreaks} lasted 10 days or more.`, `So your risk of a long break goes from ${pct(r.longBreaks, r.breaks)} on any break to ${pct(r.longBreaks, r.reached)} once you pass day ${r.quitDay}.`];
   if (r.status === 'steady') return ['You don’t disappear.', `Only ${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more. There’s no quit day to find.`];
   if (r.status === 'unclear') return ['You have no clear quit day.', `${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more, but no day stands out as the turning point.`];
   return ['It’s too early to tell.', `We need about 20 breaks between workouts, and you have ${r.breaks}. Keep logging and come back.`];
@@ -35,6 +36,7 @@ async function picture(r) {
   });
   g.fillRect(left, base, width, 3); g.textAlign = 'left';
   text('Days between my workouts', left, base + 115, 40, 500);
+  if (found) text(`Up to day ${r.quitDay} it’s rest. After that, it’s risky.`, left, base + 175, 40, 650);
   text('What’s yours?', left, 1590, 92, 850, 'semi-expanded');
   text(location.host, left, 1660, 42, 600);
   return new Promise(done => c.toBlob(done, 'image/png'));
@@ -147,9 +149,9 @@ $('finder').onsubmit = async e => {
   } catch (err) { $('found').textContent = err.message; }
 };
 function show(r) {
-  const [headline, proof] = words(r), found = r.status === 'found';
+  const [headline, proof, risk = ''] = words(r), found = r.status === 'found';
   $('tag').textContent = r.sample ? 'Sample result from an invented athlete' : ''; $('tag').hidden = !r.sample;
-  $('headline').textContent = headline; $('proof').textContent = proof;
+  $('headline').textContent = headline; $('proof').textContent = proof; $('risk').textContent = risk; $('risk').hidden = !risk;
   const top = Math.max(1, ...r.bars.map(b => b.count));
   $('bars').replaceChildren(...r.bars.map(({ day, count }) => {
     const li = document.createElement('li'), bar = document.createElement('i'), label = document.createElement('b'), last = day === r.bars.length;
@@ -158,10 +160,10 @@ function show(r) {
     li.setAttribute('aria-label', `${last ? `${day} or more days` : days(day)}: ${count} breaks`);
     li.append(count || '', bar, label); return li;
   }));
-  $('key').textContent = found ? `Blue: you came back by day ${r.quitDay}. Yellow: you went past it.` : '';
+  $('key').textContent = found ? `Blue is rest: you were back by day ${r.quitDay}. Yellow is risky: the break went past it.` : '';
   const d = r.daysSinceLast;
   $('today').textContent = d == null ? '' : !found ? `Your last logged workout was ${d ? `${days(d)} ago` : 'today'}.`
-    : d < r.quitDay ? `Today is day ${d}. You’re in your normal rhythm.` : d === r.quitDay ? `Today is day ${d}. This is your quit day, so today matters.` : `Today is day ${d}. You’re past your quit day, so today is a good day to go.`;
+    : d < r.quitDay ? `Today is day ${d}. That’s normal rest for you.` : d === r.quitDay ? `Today is day ${d}. That’s your quit day, so go today or tomorrow.` : `Today is day ${d}. You’re past your quit day, so today is a good day to go.`;
   $('share').onclick = () => share(r);
   $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); $('result').hidden = false;
 }

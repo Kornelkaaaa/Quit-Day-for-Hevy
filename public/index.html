@@ -1,15 +1,15 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Quit Day: find out which day you quit</title>
-<meta name="description" content="Connect Hevy and see the day your gym breaks usually turn long.">
+<meta name="description" content="Rest days are fine. See the day your rest tends to turn into a long break from the gym.">
 <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon-192.png"><link rel="apple-touch-icon" href="/icon-192.png"><meta name="theme-color" content="#EDF1F5">
 <link rel="stylesheet" href="/styles.css"></head>
 <body><main>
 <p class="name">Quit Day</p>
 <p id="problem" role="alert" hidden></p>
 <section id="intro">
-  <h1>Which day do you quit the gym?</h1>
-  <p class="lead">Your Hevy history knows. Connect it once to see the day your breaks usually turn long.</p>
+  <h1>When does rest turn into quitting?</h1>
+  <p class="lead">Rest days are fine. Connect Hevy to find your quit day: the point where your time off tends to turn into a long break.</p>
   <a class="button" href="/connect">Connect with Hevy</a>
   <p class="small">We read when you trained, and store none of your workouts. Independent, and not affiliated with Hevy. <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
 </section>
@@ -17,6 +17,7 @@
   <p id="tag" class="small"></p>
   <h2 id="headline"></h2>
   <p id="proof" class="lead"></p>
+  <p id="risk" class="lead strong" hidden></p>
   <div class="row"><button id="share" class="button">Share my quit day</button><span id="shared" role="status"></span></div>
   <figure><figcaption>How long your breaks lasted, in days</figcaption><ol id="bars"></ol>
     <p id="key" class="small"></p></figure>

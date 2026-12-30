@@ -32,3 +32,4 @@ input{flex:1;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--in
 .place{display:block;color:var(--soft);font-size:.9rem}#near{font-size:1rem;color:var(--ink);font-weight:650}#nearby:empty{display:none}#nearby{margin:.25rem 0 1rem}
 .notice{background:#fff;border-left:4px solid var(--gone);padding:1rem;margin:0 0 1.25rem}.notice p{margin:0 0 .9rem}
 #plan{margin:1rem 0}#plan .row{flex-wrap:wrap;gap:.6rem}#time{flex:0 0 8.5rem}select{flex:1 1 17rem;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}#plan .button{padding:.9rem 1rem}
+.strong{font-weight:650}
