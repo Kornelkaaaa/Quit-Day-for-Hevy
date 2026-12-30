@@ -23,7 +23,7 @@ figure{margin:0 0 1.5rem}figcaption{font-weight:650;margin-bottom:.75rem}
 #bars .gone i{background:var(--gone)}#bars .edge{border-left:1.5px dashed var(--soft)}
 .today{font-size:1.2rem;font-weight:650}#problem{background:#fff;border-left:4px solid var(--gone);padding:.75rem 1rem}
 h3{font-weight:850;font-stretch:112%;font-size:clamp(1.8rem,7.5vw,2.6rem);line-height:1.05;letter-spacing:-.015em;margin:0 0 .75rem;text-wrap:balance}
-#visit,#finder{border-top:2px solid var(--ink);padding-top:1.5rem;margin-top:2rem}
+#visit+#finder{border-top:1px solid var(--line);padding-top:1.25rem;margin-top:1.5rem}
 #gyms,#places{list-style:none;margin:0 0 1rem;padding:0}#gyms li,#places li{border-top:1px solid var(--line);padding:.8rem 0}
 #gyms strong,#places strong{display:block}#gyms .plain{padding:.35rem 0;margin-left:1rem}#gyms a{font-size:.9rem}
 label{font-weight:650;display:block}.tight{margin:.6rem 0}
@@ -33,3 +33,6 @@ input{flex:1;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--in
 .notice{background:#fff;border-left:4px solid var(--gone);padding:1rem;margin:0 0 1.25rem}.notice p{margin:0 0 .9rem}
 #plan{margin:1rem 0}#plan .row{flex-wrap:wrap;gap:.6rem}#time{flex:0 0 8.5rem}select{flex:1 1 17rem;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}#plan .button{padding:.9rem 1rem}
 .strong{font-weight:650}
+details{border-top:2px solid var(--ink)}details[open]{padding-bottom:1.5rem}#reasons{border-bottom:2px solid var(--ink);margin-bottom:1.5rem}
+summary{cursor:pointer;font-weight:700;font-size:1.2rem;padding:1.1rem 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
+summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:1.6rem;line-height:1;font-weight:500}details[open]>summary::after{content:"\2212"}

@@ -8,8 +8,8 @@
 <p class="name">Quit Day</p>
 <p id="problem" role="alert" hidden></p>
 <section id="intro">
-  <h1>How long can you rest before you quit the gym?</h1>
-  <p class="lead">Connect Hevy to see how many days off you can take before a short rest turns into a long break.</p>
+  <h1>When should you go back to the gym?</h1>
+  <p class="lead">Everyone takes days off. We look at your Hevy history and tell you which day to go, before a short break becomes a long one.</p>
   <a class="button" href="/connect">Connect with Hevy</a>
   <p class="small">We read when you trained, and store none of your workouts. Independent, and not affiliated with Hevy. <a href="/privacy">Privacy</a> <a href="/terms">Terms</a></p>
 </section>
@@ -17,11 +17,8 @@
   <p id="tag" class="small"></p>
   <h2 id="headline"></h2>
   <p id="proof" class="lead"></p>
-  <p id="risk" hidden></p>
-  <div class="row"><button id="share" class="button">Share my limit</button><span id="shared" role="status"></span></div>
-  <figure><figcaption>How long your breaks lasted, in days</figcaption><ol id="bars"></ol>
-    <p id="key" class="small"></p></figure>
-  <p id="today" class="today"></p>
+  <div class="row"><button id="share" class="button">Share</button><span id="shared" role="status"></span></div>
+  <details id="plans" hidden><summary>Plan my visit</summary>
   <div id="visit" hidden>
     <h3 id="go"></h3>
     <p id="why" class="lead"></p>
@@ -40,7 +37,13 @@
     <div class="row tight"><input id="query" name="query" autocomplete="off" placeholder="Your city or gym name" maxlength="100"><button class="button">Search</button></div>
     <p id="found" role="status"></p><ul id="places"></ul>
   </form>
+  </details>
+  <details id="reasons"><summary id="reasonslabel">How do you know?</summary>
+  <p id="risk" hidden></p>
+  <figure><figcaption>How long your breaks lasted, in days</figcaption><ol id="bars"></ol>
+    <p id="key" class="small"></p></figure>
   <p class="small">We count time between saved workouts. We can't see holidays, illness or sessions you didn't log.</p>
+  </details>
   <button id="delete" class="plain" hidden>Disconnect and delete my data</button>
 </section>
 </main><script src="/app.js" type="module"></script></body></html>

@@ -7,15 +7,20 @@ const PROBLEMS = {
 const problem = t => { $('problem').textContent = t; $('problem').hidden = false; };
 const days = n => `${n} day${n === 1 ? '' : 's'}`;
 
+// The day to go back by, in plain words: today, tomorrow, Friday, or a date when it is more than six days away.
+function goBy(r) {
+  const deadline = Date.parse(r.last) + r.quitDay * 86_400_000, day = t => new Date(t).setHours(0, 0, 0, 0), left = Math.round((day(deadline) - day(Date.now())) / 86_400_000);
+  if (left <= 0) return 'Go to the gym today.';
+  if (left === 1) return 'Go to the gym by tomorrow.';
+  return `Go to the gym by ${new Intl.DateTimeFormat('en-GB', left > 6 ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long' }).format(deadline)}.`;
+}
 function words(r) {
-  if (r.status === 'found') {
-    const limit = days(r.quitDay);
-    return [`Come back within ${limit}.`, `Short breaks are normal. But when you stay away longer than ${limit}, you often don’t come back for 10 days or more. We call that your quit day.`,
-      `How we know: ${r.breaks - r.reached} of your ${r.breaks} breaks ended within ${limit}. Of the ${r.reached} longer ones, ${r.longBreaks} lasted 10 days or more. That’s ${Math.round(r.longBreaks / r.reached * 100)}%.`];
-  }
-  if (r.status === 'steady') return ['You don’t disappear.', `Only ${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more. There’s no quit day to find.`];
-  if (r.status === 'unclear') return ['You have no clear quit day.', `${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more, but no day stands out as the turning point.`];
-  return ['It’s too early to tell.', `We need about 20 breaks between workouts, and you have ${r.breaks}. Keep logging and come back.`];
+  const d = r.daysSinceLast, ago = d == null ? '' : `Your last workout was ${d ? `${days(d)} ago` : 'today'}. `;
+  if (r.status === 'found') return [goBy(r), `${ago}When you skip more than ${days(r.quitDay)}, you often stay away for 10 or more.`,
+    `${r.breaks - r.reached} of your ${r.breaks} breaks ended within ${days(r.quitDay)}. That’s normal rest. Of the ${r.reached} longer ones, ${r.longBreaks} lasted 10 days or more.`];
+  if (r.status === 'steady') return ['You always come back.', `${ago}Only ${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more, so there’s nothing to warn you about.`];
+  if (r.status === 'unclear') return ['Your breaks don’t follow a pattern.', `${ago}${r.longBreaks} of your ${r.breaks} breaks lasted 10 days or more, but we can’t see a day when they start to get long.`];
+  return ['We need a few more workouts.', `We look at the breaks between your workouts. You have ${r.breaks} so far, and we need about 20.`];
 }
 // Draws a 1080 x 1920 picture for Stories, in the browser. It shows the day and the bars, never dates or workouts.
 async function picture(r) {
@@ -111,8 +116,8 @@ function planVisit(r, g, n) {
 function showVisit(r) {
   const v = r.visit; latest = r; $('visit').hidden = !v;
   if (r.gymProblem) problem(r.gymProblem);
-  $('finder').hidden = Boolean(r.sample) || !r.gymsOn;
-  $('addlabel').textContent = !r.gymCount ? 'Add your gym to see when to go' : r.gymCount < r.maxGyms ? 'Add another gym' : `You’ve saved ${r.maxGyms} gyms. Remove one to add another.`;
+  $('finder').hidden = Boolean(r.sample) || !r.gymsOn; $('plans').hidden = !v && $('finder').hidden;
+  $('addlabel').textContent = !r.gymCount ? 'Find your gym' : r.gymCount < r.maxGyms ? 'Add another gym' : `You’ve saved ${r.maxGyms} gyms. Remove one to add another.`;
   if (!v) return;
   $('source').hidden = Boolean(r.sample);
   const list = v.gyms.map(x => ({ ...x, km: here && x.where ? km(here, x.where) : null }));
@@ -126,9 +131,9 @@ function showVisit(r) {
   $('near').hidden = Boolean(r.sample) || list.length < 2 || !navigator.geolocation;
   $('near').textContent = here ? 'Stop using my location' : 'Use the gym nearest me';
   $('nearby').textContent = here && g ? `Nearest open gym: ${g.name}. Your location stays on this phone.` : '';
-  $('go').textContent = n ? `Go ${dayName(n.day, n.tz)}.` : far ? 'No saved gym near you.' : 'We couldn’t find an open time this week.';
+  $('go').textContent = n ? `${g.name} is open ${dayName(n.day, n.tz)}.` : far ? 'No saved gym near you.' : 'We couldn’t find an open time this week.';
   $('why').textContent = !n ? (far ? '' : 'Check the hours with your gym, or add another one.')
-    : `${g.name} is open, so pick a time that suits you.${r.status === 'found' && !n.tooLate && r.daysSinceLast <= r.quitDay ? ` That keeps you within your ${days(r.quitDay)}.` : ''}`;
+    : `${hoursText(g, g.days.find(d => d.key === n.day))}. Pick a time that suits you.`;
   planVisit(r, g, n);
   $('gyms').replaceChildren(...list.map(x => {
     const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];
@@ -166,9 +171,7 @@ function show(r) {
     li.append(count || '', bar, label); return li;
   }));
   $('key').textContent = found ? `Blue: you came back within ${days(r.quitDay)}. Yellow: you stayed away longer.` : '';
-  const d = r.daysSinceLast;
-  $('today').textContent = d == null ? '' : !found ? `Your last logged workout was ${d ? `${days(d)} ago` : 'today'}.`
-    : d < r.quitDay ? `You’ve had ${days(d)} off. That’s normal rest for you.` : d === r.quitDay ? `You’ve had ${days(d)} off. That’s your limit, so go today.` : `You’ve had ${days(d)} off, and your limit is ${r.quitDay}. Go today and break the pattern.`;
+  $('reasonslabel').textContent = found ? `Why ${days(r.quitDay)}?` : 'How do you know?';
   $('share').onclick = () => share(r);
   $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); $('result').hidden = false;
 }

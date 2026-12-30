@@ -1,5 +1,5 @@
 # Quit Day for Hevy
-See how many days off you can take before a short rest turns into a long break from the gym.
+Quit Day looks at your past breaks and tells you which day to go back to the gym, before a short break becomes a long one.
 
 An independent companion for Hevy, not affiliated with or endorsed by it.
 
