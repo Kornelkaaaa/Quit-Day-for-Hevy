@@ -147,7 +147,7 @@ function showVisit(r) {
     const li = document.createElement('li'), day = x.days.find(d => d.key === n?.day) || x.days[0];
     li.append(el('strong', x.name), el('span', [x.address.split(',')[0], x.km != null && distance(x.km)].filter(Boolean).join(', '), { className: 'place' }), hoursText(x, day));
     if (day?.special) li.append(' (special hours)');
-    else if (day && HOLIDAYS.includes(day.key.slice(5))) li.append('. Google shows no holiday hours, so check before you go.');
+    else if (!r.sample && day && HOLIDAYS.includes(day.key.slice(5))) li.append('. Google shows no holiday hours, so check before you go.');
     const links = el('div', '');
     if (x.site) links.append(el('a', 'Check on the gym’s site', { href: x.site, target: '_blank', rel: 'noopener' }));
     else if (x.maps) links.append(el('a', 'See it on Google Maps', { href: x.maps, target: '_blank', rel: 'noopener' }));
