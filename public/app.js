@@ -14,12 +14,13 @@ function goBy(r) {
   if (left === 1) return 'Go to the gym by tomorrow.';
   return `Go to the gym by ${new Intl.DateTimeFormat('en-GB', left > 6 ? { weekday: 'long', day: 'numeric', month: 'long' } : { weekday: 'long' }).format(deadline)}.`;
 }
-function runWords({ current, best, alive }) {
-  const times = n => (n === 1 ? 'once' : `${n} times in a row`);
+function runWords({ current, best, alive }, limit) {
   if (best < 2) return '';
-  if (!alive) return `Go today and start a new run. Your record is ${best} comebacks in a row.`;
-  if (!current) return `Come back in time to start a new run. Your record is ${best} comebacks in a row.`;
-  return current === best ? `You’ve come back in time ${times(current)}. That’s your record.` : `You’ve come back in time ${times(current)}. Your record is ${best}.`;
+  const record = `Your record is ${best} short breaks in a row.`;
+  if (!alive) return `This break is longer than ${days(limit)}. Go today to start again. ${record}`;
+  if (!current) return `Your last break was longer than ${days(limit)}. Keep this one short. ${record}`;
+  const now = current === 1 ? `Your last break was ${days(limit)} or shorter.` : `Your last ${current} breaks were all ${days(limit)} or shorter.`;
+  return `${now} ${current === best ? 'That’s your best run so far.' : `Your record is ${best} in a row.`}`;
 }
 function words(r) {
   const d = r.daysSinceLast, ago = d == null ? '' : `Your last workout was ${d ? `${days(d)} ago` : 'today'}. `;
@@ -54,7 +55,7 @@ async function picture(r) {
   });
   g.fillRect(left, base, width, 3); g.textAlign = 'left';
   text('Days between my workouts', left, base + 115, 40, 500);
-  if (r.run?.best > 1) text(`My record: back in time ${r.run.best} times in a row`, left, base + 178, 40, 700);
+  if (r.run?.best > 1) text(`My record: ${r.run.best} short breaks in a row`, left, base + 178, 40, 700);
   text('What’s your limit?', left, 1590, 92, 850, 'semi-expanded');
   text(location.host, left, 1660, 42, 600);
   return new Promise(done => c.toBlob(done, 'image/png'));
@@ -203,7 +204,7 @@ function show(r) {
   const [headline, proof, risk = ''] = words(r), found = r.status === 'found';
   $('tag').textContent = r.sample ? 'This is an invented athlete.' : ''; $('tag').hidden = !r.sample;
   $('headline').textContent = headline; $('proof').textContent = proof; $('risk').textContent = risk; $('risk').hidden = !risk;
-  $('run').textContent = r.run ? runWords(r.run) : ''; $('run').hidden = !$('run').textContent;
+  $('run').textContent = r.run ? runWords(r.run, r.quitDay) : ''; $('run').hidden = !$('run').textContent;
   const top = Math.max(1, ...r.bars.map(b => b.count));
   $('bars').replaceChildren(...r.bars.map(({ day, count }) => {
     const li = document.createElement('li'), bar = document.createElement('i'), label = document.createElement('b'), last = day === r.bars.length;
