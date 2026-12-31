@@ -17,3 +17,13 @@ test('handles no workouts and same-day doubles', () => {
   assert.equal(rhythm(['2026-01-01T08:00:00Z', '2026-01-01T12:00:00Z'], { now: START + DAY }).outings, 1);
 });
 test('the bars add up to every break', () => { const r = run([...Array(20).fill(1), 4, 10, 30]); assert.equal(r.bars.reduce((s, b) => s + b.count, 0), r.breaks); });
+
+const base = [...Array(20).fill(2), 3, 3, 3, 4, 4, 4, 5, 6, 7, 5, 12, 20, 14, 11];
+test('counts comebacks in a row, and rest days never end a run', () => {
+  const r = run([...base, 1, 4, 3]); assert.equal(r.quitDay, 4); assert.deepEqual(r.run, { current: 3, best: 26, alive: true });
+});
+test('passing the limit ends the run, now or in the past', () => {
+  const gaps = [...base, 1, 4, 3], end = START + gaps.reduce((a, b) => a + b, 0) * DAY;
+  assert.equal(rhythm(history(gaps), { now: end + 4.2 * DAY }).run.alive, true); assert.equal(rhythm(history(gaps), { now: end + 5 * DAY }).run.alive, false);
+  assert.equal(run([...gaps, 9]).run.current, 0);
+});

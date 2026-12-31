@@ -7,6 +7,13 @@ const TIPPING = 0.45;          // "close to a coin flip"
 const DAY = 86_400_000;
 
 // Breaks are elapsed time rounded to days, not calendar days: Hevy gives times in UTC, and people travel.
+// How many times in a row this person came back within their limit. Rest days never end a run; passing the limit does.
+function comebacks(breaks, limit, daysOff) {
+  let current = 0, best = 0;
+  for (const b of breaks) { current = b <= limit ? current + 1 : 0; best = Math.max(best, current); }
+  return { current, best, alive: Math.round(daysOff) <= limit }; // the same rounding as the breaks themselves
+}
+
 export function rhythm(startTimes, { now = Date.now() } = {}) {
   const times = startTimes.map(t => Date.parse(t)).filter(t => t <= now).sort((a, b) => a - b);
   // Sessions within half a day of each other are one outing.
@@ -22,7 +29,7 @@ export function rhythm(startTimes, { now = Date.now() } = {}) {
   for (let d = 2; d < LONG; d++) {
     const n = reached(d);
     if (n < MIN_REACHED) break;
-    if (long / n >= TIPPING) return { ...base, status: 'found', quitDay: d - 1, reached: n };
+    if (long / n >= TIPPING) return { ...base, status: 'found', quitDay: d - 1, reached: n, run: comebacks(breaks, d - 1, (now - times.at(-1)) / DAY) };
   }
   return { ...base, status: 'unclear' };
 }

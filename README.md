@@ -3,7 +3,7 @@ Quit Day looks at your past breaks and tells you which day to go back to the gym
 
 An independent companion for Hevy, not affiliated with or endorsed by it.
 
-**Working now:** Hevy sign-in, your result, a sample result without signing in, sharing, your next visit based on your gym’s opening hours, calendar entries, and one-tap deletion.
+**Working now:** your run of comebacks (rest days never end it), Hevy sign-in, your result, a sample result without signing in, sharing, your next visit based on your gym’s opening hours, calendar entries, and one-tap deletion.
 
 ## Run it
 Needs Node 22. Run `npm ci`, then `npm start`, and open http://localhost:3000.
