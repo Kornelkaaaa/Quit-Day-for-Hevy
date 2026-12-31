@@ -166,6 +166,32 @@ $('finder').onsubmit = async e => {
     $('places').replaceChildren(...places.map(p => { const li = document.createElement('li'), b = el('button', '', { type: 'button', onclick: () => change('/api/gyms/add', p.id) }); b.append(el('strong', p.name), p.address); li.append(b); return li; }));
   } catch (err) { $('found').textContent = err.message; }
 };
+const date = iso => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'long' }).format(Date.parse(iso));
+const amount = e => {
+  const each = e.reps ? `${e.reps} reps` : e.metres ? `${e.metres} m` : e.seconds < 90 ? `${e.seconds} seconds` : `${Math.round(e.seconds / 60)} minutes`;
+  const w = e.weight; return `${e.count} × ${each}${w ? ` at ${w.value} ${w.unit}${w.value < w.was ? `, instead of ${w.was} ${w.unit}` : ''}` : ''}`;
+};
+// Offered only to people who have been away longer than their limit, or a week when we don't know it.
+function showEasier(r) {
+  const away = !r.sample && r.daysSinceLast != null && r.daysSinceLast >= (r.quitDay ? r.quitDay + 1 : 7), status = t => { $('easystatus').textContent = t; };
+  $('easier').hidden = !away; $('makeeasy').hidden = false; $('whyaway').hidden = $('easyplan').hidden = true; status('');
+  $('makeeasy').onclick = () => { $('makeeasy').hidden = true; $('whyaway').hidden = false; $('whyaway').querySelector('button').focus(); };
+  for (const b of document.querySelectorAll('[data-why]')) b.onclick = async () => {
+    status('Looking at your last workout…'); $('easyplan').hidden = true;
+    for (const x of document.querySelectorAll('[data-why]')) x.setAttribute('aria-pressed', x === b);
+    try {
+      const plan = await send('/api/easier', { why: b.dataset.why }); status('');
+      $('easynote').textContent = `${plan.why === 'sick' ? 'Only go if you feel well again. If you’re not sure, ask a doctor first. ' : ''}This is your workout from ${date(plan.date)}, with fewer sets and lighter weights.`;
+      $('easylist').replaceChildren(...plan.exercises.map(e => { const li = document.createElement('li'); li.append(el('strong', e.title), amount(e)); return li; }));
+      $('easyplan').hidden = false; $('addeasy').disabled = false;
+      $('addeasy').onclick = async () => {
+        $('addeasy').disabled = true; status('Adding it to Hevy…');
+        try { const { saved } = await send('/api/easier/save', { why: plan.why }); $('whyaway').hidden = $('easyplan').hidden = true; status(`Done. Open Hevy and start the routine called “${saved}”.`); }
+        catch (e) { $('addeasy').disabled = false; status(e.message); }
+      };
+    } catch (e) { status(e.message); }
+  };
+}
 function show(r) {
   const [headline, proof, risk = ''] = words(r), found = r.status === 'found';
   $('tag').textContent = r.sample ? 'Sample result from an invented athlete' : ''; $('tag').hidden = !r.sample;
@@ -182,7 +208,7 @@ function show(r) {
   $('key').textContent = found ? `Blue: you came back within ${days(r.quitDay)}. Yellow: you stayed away longer.` : '';
   $('reasonslabel').textContent = found ? `Why ${days(r.quitDay)}?` : 'How do you know?';
   $('share').onclick = () => share(r);
-  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); $('result').hidden = false;
+  $('share').hidden = Boolean(r.sample) || !['found', 'steady'].includes(r.status); showVisit(r); showEasier(r); $('result').hidden = false;
 }
 $('delete').onclick = async () => {
   const r = await fetch('/api/delete', { method: 'POST' }).catch(() => null);

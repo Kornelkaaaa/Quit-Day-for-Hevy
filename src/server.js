@@ -2,7 +2,8 @@ import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { createStore } from './store.js';
-import { hevyReady, authorizeUrl, exchangeCode, recentWorkouts, accessToken, HevyError } from './hevy.js';
+import { hevyReady, authorizeUrl, exchangeCode, recentWorkouts, accessToken, saveRoutine, HevyError } from './hevy.js';
+import { easier, toRoutine, REASONS, TITLE } from './easier.js';
 import { rhythm } from './rhythm.js';
 import { nextVisit, gymDays, instant } from './next.js';
 import { ics, googleLink, REMINDERS } from './calendar.js';
@@ -115,6 +116,17 @@ async function handle(req, res) {
     return json(res, 200, { connected: true, ...result, visit, gymProblem, gymsOn: gymsReady(), gymCount: doc.gyms?.length || 0, maxGyms: MAX_GYMS });
   }
   if (req.method === 'POST' && req.headers.origin !== new URL(APP_URL).origin) return json(res, 403, { error: 'Open the app and try again.' });
+  if (route === 'POST /api/easier' || route === 'POST /api/easier/save') {
+    if (!doc) return json(res, 401, { error: 'Connect your Hevy account first.' });
+    const { why } = await body(req);
+    if (!Object.hasOwn(REASONS, why)) return json(res, 400, { error: 'Choose why you were away.' });
+    const plan = easier(await recentWorkouts(store, userId), why);
+    if (!plan) return json(res, 409, { error: 'We need at least one logged workout with weights to make an easier one.' });
+    if (path === '/api/easier') return json(res, 200, plan);
+    const routineId = await saveRoutine(store, userId, toRoutine(plan), doc.routineId);
+    await store.update(userId, async d => { d.routineId = routineId; });
+    return json(res, 200, { saved: TITLE });
+  }
   if (route === 'POST /api/visit') {
     if (!doc) return json(res, 401, { error: 'Connect your Hevy account first.' });
     const { id, day, time, quitDay, remind } = await body(req);

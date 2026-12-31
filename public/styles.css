@@ -24,8 +24,8 @@ figure{margin:0 0 1.5rem}figcaption{font-weight:650;margin-bottom:.75rem}
 .today{font-size:1.2rem;font-weight:650}#problem{background:#fff;border-left:4px solid var(--gone);padding:.75rem 1rem}
 h3{font-weight:850;font-stretch:112%;font-size:clamp(1.8rem,7.5vw,2.6rem);line-height:1.05;letter-spacing:-.015em;margin:0 0 .75rem;text-wrap:balance}
 #visit+#finder{border-top:1px solid var(--line);padding-top:1.25rem;margin-top:1.5rem}
-#gyms,#places{list-style:none;margin:0 0 1rem;padding:0}#gyms li,#places li{border-top:1px solid var(--line);padding:.8rem 0}
-#gyms strong,#places strong{display:block}#gyms .plain{padding:.35rem 0;margin-left:1rem}#gyms a{font-size:.9rem}
+#gyms,#places,#easylist{list-style:none;margin:0 0 1rem;padding:0}#gyms li,#places li,#easylist li{border-top:1px solid var(--line);padding:.8rem 0}
+#gyms strong,#places strong,#easylist strong{display:block}#gyms .plain{padding:.35rem 0;margin-left:1rem}#gyms a{font-size:.9rem}
 label{font-weight:650;display:block}.tight{margin:.6rem 0}
 input{flex:1;min-width:0;font:inherit;padding:.85rem;border:1.5px solid var(--ink);border-radius:4px;background:#fff;color:var(--ink)}
 #places button{width:100%;text-align:left;background:none;border:0;font:inherit;color:inherit;cursor:pointer;padding:0}#places button:hover strong{text-decoration:underline}
@@ -37,3 +37,5 @@ details{border-top:2px solid var(--ink)}details[open]{padding-bottom:1.5rem}#rea
 summary{cursor:pointer;font-weight:700;font-size:1.2rem;padding:1.1rem 0;list-style:none;display:flex;justify-content:space-between;align-items:center}
 summary::-webkit-details-marker{display:none}summary::after{content:"+";font-size:1.6rem;line-height:1;font-weight:500}details[open]>summary::after{content:"\2212"}
 .run{font-weight:700;font-size:1.2rem;border-left:4px solid var(--here);padding-left:.9rem;margin:0 0 1.5rem}
+.ask{font-weight:700;margin:0}#easier{margin:0 0 1rem}#easier .row{flex-wrap:wrap;gap:.6rem}#easystatus:empty{display:none}#easystatus{font-weight:650}
+.choice{font:600 1.0625rem Archivo,sans-serif;background:#fff;color:var(--ink);border:1.5px solid var(--ink);border-radius:4px;padding:.85rem 1.1rem;cursor:pointer}.choice[aria-pressed=true]{background:var(--ink);color:#fff}

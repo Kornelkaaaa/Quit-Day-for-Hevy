@@ -77,6 +77,21 @@ export async function recentWorkouts(store, userId, days = 365) {
   return all;
 }
 
+// The app keeps one routine of its own and updates it. It never touches the person's other routines.
+export async function saveRoutine(store, userId, routine, ownId) {
+  if (ownId) {
+    try { await call(store, userId, `/v1/routines/${ownId}`, { method: 'PUT', body: { routine } }); return ownId; }
+    catch (e) { if (e.code !== 'http_404' && !/not.?found/i.test(e.code || '')) throw e; } // deleted in Hevy: make a new one
+  }
+  try {
+    const data = await call(store, userId, '/v1/routines', { method: 'POST', body: { routine: { ...routine, folder_id: null } } });
+    return [data.routine].flat()[0]?.id || data.id || null;
+  } catch (e) {
+    if (e.code === 'routine-limit-exceeded') throw new HevyError('Your Hevy routines are full: free accounts can keep 4. Delete one in Hevy, then try again.', { status: 409, code: e.code });
+    throw e;
+  }
+}
+
 export function validSignature(raw, header) {
   if (!secret() || typeof header !== 'string') return false;
   const expected = Buffer.from(`sha256=${createHmac('sha256', secret()).update(raw).digest('hex')}`);
