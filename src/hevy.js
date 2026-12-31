@@ -87,7 +87,7 @@ export async function saveRoutine(store, userId, routine, ownId) {
     const data = await call(store, userId, '/v1/routines', { method: 'POST', body: { routine: { ...routine, folder_id: null } } });
     return [data.routine].flat()[0]?.id || data.id || null;
   } catch (e) {
-    if (e.code === 'routine-limit-exceeded') throw new HevyError('Your Hevy routines are full: free accounts can keep 4. Delete one in Hevy, then try again.', { status: 409, code: e.code });
+    if (e.code === 'routine-limit-exceeded') throw new HevyError('Your Hevy routines are full, because free accounts can keep only 4. You can still do this workout today: start an empty workout in Hevy and follow the list above, or copy it. To save it as a routine, delete one in Hevy first, then try again.', { status: 409, code: e.code });
     throw e;
   }
 }

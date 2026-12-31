@@ -184,6 +184,10 @@ function showEasier(r) {
       $('easynote').textContent = `${plan.why === 'sick' ? 'Only go if you feel well again. If you’re not sure, ask a doctor first. ' : ''}This is your workout from ${date(plan.date)}, with fewer sets and lighter weights.`;
       $('easylist').replaceChildren(...plan.exercises.map(e => { const li = document.createElement('li'); li.append(el('strong', e.title), amount(e)); return li; }));
       $('easyplan').hidden = false; $('addeasy').disabled = false;
+      $('copyeasy').onclick = async () => {
+        const list = `Easy first day back\n${plan.exercises.map(e => `${e.title}: ${amount(e).split(', instead')[0]}`).join('\n')}`;
+        try { await navigator.clipboard.writeText(list); status('Copied. Paste it into your notes.'); } catch { status('Your browser blocked copying. Take a screenshot of the list instead.'); }
+      };
       $('addeasy').onclick = async () => {
         $('addeasy').disabled = true; status('Adding it to Hevy…');
         try { const { saved } = await send('/api/easier/save', { why: plan.why }); $('whyaway').hidden = $('easyplan').hidden = true; status(`Done. Open Hevy and start the routine called “${saved}”.`); }
