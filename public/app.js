@@ -193,8 +193,11 @@ function showEasier(r) {
   };
 }
 function show(r) {
+  // Before someone connects, the sample sits in a closed tab. Their own result is always in the open.
+  $('example').hidden = !r.sample;
+  if (r.sample) $('example').append($('result')); else $('example').after($('result'));
   const [headline, proof, risk = ''] = words(r), found = r.status === 'found';
-  $('tag').textContent = r.sample ? 'Sample result from an invented athlete' : ''; $('tag').hidden = !r.sample;
+  $('tag').textContent = r.sample ? 'This is an invented athlete.' : ''; $('tag').hidden = !r.sample;
   $('headline').textContent = headline; $('proof').textContent = proof; $('risk').textContent = risk; $('risk').hidden = !risk;
   $('run').textContent = r.run ? runWords(r.run) : ''; $('run').hidden = !$('run').textContent;
   const top = Math.max(1, ...r.bars.map(b => b.count));

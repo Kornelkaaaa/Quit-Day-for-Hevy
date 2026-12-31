@@ -39,3 +39,4 @@ summary::-webkit-details-marker{display:none}summary::after{content:"+";font-siz
 .run{font-weight:700;font-size:1.2rem;border-left:4px solid var(--here);padding-left:.9rem;margin:0 0 1.5rem}
 .ask{font-weight:700;margin:0}#easier{margin:0 0 1rem}#easier .row{flex-wrap:wrap;gap:.6rem}#easystatus:empty{display:none}#easystatus{font-weight:650}
 .choice{font:600 1.0625rem Archivo,sans-serif;background:#fff;color:var(--ink);border:1.5px solid var(--ink);border-radius:4px;padding:.85rem 1.1rem;cursor:pointer}.choice[aria-pressed=true]{background:var(--ink);color:#fff}
+#example{border-bottom:2px solid var(--ink);margin-top:2.5rem}#example #result{margin:0;border:0;padding:.5rem 0 0}#example #reasons{border-bottom:0;margin-bottom:0}#example #plans,#example #reasons{border-top:1px solid var(--line)}
