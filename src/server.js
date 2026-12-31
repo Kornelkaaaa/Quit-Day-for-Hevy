@@ -175,7 +175,9 @@ async function tidy() {
     await accessToken(store, id).catch(e => { if (e.code !== 'disconnected') console.warn('connection check:', e.code || e.message); });
   }
 }
-tidy().catch(e => console.error('tidy failed:', e.message));
+const check = () => tidy().catch(e => console.error('tidy failed:', e.message));
+check();
+setInterval(check, DAY).unref();
 http.createServer((req, res) => handle(req, res).catch(e => {
   if (!(e instanceof HevyError)) console.error(e);
   json(res, e instanceof HevyError ? e.status : 500, { error: e instanceof HevyError ? e.message : 'Something went wrong on our side. Try again.' });
